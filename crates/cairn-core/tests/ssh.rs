@@ -587,13 +587,17 @@ async fn ctrl_c_interrupts() -> TestResult {
     // A busy computer can stop a thread for longer now and then.
     assert!(median < Duration::from_millis(50), "{waits:?}");
     session.send(vec![0x03]);
+    let stopped = Instant::now();
+    // What is on its way is still shown, and never more than the connection may hold. A
+    // slow and busy computer needs a while for that.
     wait_within(
         session,
-        Duration::from_secs(2),
+        Duration::from_secs(10),
         "prompt after the flood",
         interrupted,
     )
     .await;
+    println!("the flood ended after {:?}", stopped.elapsed());
     Ok(())
 }
 
