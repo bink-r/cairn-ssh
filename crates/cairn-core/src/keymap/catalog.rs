@@ -223,8 +223,8 @@ mod tests {
     use crate::keymap::{Action, Condition, KeyChord, KeyContext, Resolution};
 
     use Action::{
-        CloseTab, CommandPalette, Copy, NewTab, NextTab, OpenSettings, Paste, PreviousTab,
-        ShowFiles, TakeSuggestedWord, TakeSuggestion, ZoomIn, ZoomOut, ZoomReset,
+        CloseTab, CommandPalette, Copy, LocalTerminal, NewTab, NextTab, OpenSettings, Paste,
+        PreviousTab, ShowFiles, TakeSuggestedWord, TakeSuggestion, ZoomIn, ZoomOut, ZoomReset,
     };
     use Condition::{Always, Selection, Suggestion};
 
@@ -242,6 +242,7 @@ mod tests {
         (CloseTab, "Ctrl+Shift+W", Always),
         (NextTab, "Ctrl+Tab", Always),
         (PreviousTab, "Ctrl+Shift+Tab", Always),
+        (LocalTerminal, "Ctrl+Shift+L", Always),
         (ShowFiles, "Ctrl+Shift+E", Always),
         (TakeSuggestion, "ArrowRight", Suggestion),
         (TakeSuggestion, "End", Suggestion),
@@ -264,6 +265,7 @@ mod tests {
         (CloseTab, "Ctrl+Shift+W", Always),
         (NextTab, "Ctrl+Tab", Always),
         (PreviousTab, "Ctrl+Shift+Tab", Always),
+        (LocalTerminal, "Ctrl+Shift+L", Always),
         (ShowFiles, "Ctrl+Shift+E", Always),
         (TakeSuggestion, "ArrowRight", Suggestion),
         (TakeSuggestion, "End", Suggestion),
@@ -284,6 +286,7 @@ mod tests {
         (CloseTab, "Cmd+W", Always),
         (NextTab, "Ctrl+Tab", Always),
         (PreviousTab, "Ctrl+Shift+Tab", Always),
+        (LocalTerminal, "Shift+Cmd+L", Always),
         (ShowFiles, "Shift+Cmd+E", Always),
         (TakeSuggestion, "ArrowRight", Suggestion),
         (TakeSuggestion, "End", Suggestion),
@@ -304,6 +307,7 @@ mod tests {
         (CloseTab, "Ctrl+Shift+W", Always),
         (NextTab, "Ctrl+Tab", Always),
         (PreviousTab, "Ctrl+Shift+Tab", Always),
+        (LocalTerminal, "Ctrl+Shift+L", Always),
         (ShowFiles, "Ctrl+Shift+E", Always),
         (TakeSuggestion, "ArrowRight", Suggestion),
         (TakeSuggestion, "End", Suggestion),

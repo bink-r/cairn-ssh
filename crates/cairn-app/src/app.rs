@@ -662,6 +662,7 @@ impl CairnApp {
             Action::ZoomOut => self.zoom(ctx, self.zoom / ZOOM_STEP),
             Action::ZoomReset => self.zoom(ctx, 1.0),
             Action::NewTab => self.choose_host(ctx),
+            Action::LocalTerminal => self.open_local(ctx),
             Action::CloseTab => {
                 if let Some(id) = self.shown_tab().map(Tab::id) {
                     self.request_close_tab(id);
@@ -707,8 +708,9 @@ impl CairnApp {
         if widgets::nav_item(ui, &self.theme, Icon::Server, "Hosts", on_hosts).clicked() {
             self.show_screen(Screen::Hosts);
         }
-        // The saved hosts scroll, so that "Settings" stays in reach below them.
-        let below = self.theme.size.control_height + ui.spacing().item_spacing.y * 2.0;
+        // The saved hosts scroll, so that what is below them stays in reach.
+        let below = (self.theme.size.control_height + ui.spacing().item_spacing.y) * 2.0
+            + ui.spacing().item_spacing.y;
         let height = (ui.available_height() - below).max(0.0);
         let clicked = hosts::sidebar_list(
             ui,
@@ -717,6 +719,10 @@ impl CairnApp {
             &self.connected_hosts(),
             height,
         );
+        let local = widgets::nav_item(ui, &self.theme, Icon::Terminal, "Local terminal", false);
+        if local.clicked() {
+            self.open_local(ui.ctx());
+        }
         let on_settings = self.screen == Screen::Settings;
         if widgets::nav_item(ui, &self.theme, Icon::Settings, "Settings", on_settings).clicked() {
             self.show_screen(Screen::Settings);
@@ -1061,7 +1067,11 @@ impl CairnApp {
 fn acts_once(action: Action) -> bool {
     matches!(
         action,
-        Action::NewTab | Action::CloseTab | Action::CommandPalette | Action::ShowFiles
+        Action::NewTab
+            | Action::LocalTerminal
+            | Action::CloseTab
+            | Action::CommandPalette
+            | Action::ShowFiles
     )
 }
 

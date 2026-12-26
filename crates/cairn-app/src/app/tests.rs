@@ -511,6 +511,7 @@ mod commands;
 mod files;
 mod host_key;
 mod hosts;
+mod local;
 mod palette;
 mod presets;
 mod reconnect;

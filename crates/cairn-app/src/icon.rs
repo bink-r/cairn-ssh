@@ -27,6 +27,7 @@ pub enum Icon {
     Server,
     Settings,
     Stop,
+    Terminal,
     Up,
     Upload,
 }
@@ -52,7 +53,7 @@ const TRAY: Line = &[(4.0, 15.0), (4.0, 20.0), (20.0, 20.0), (20.0, 15.0)];
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Back,
         Self::Close,
         Self::Connect,
@@ -71,6 +72,7 @@ impl Icon {
         Self::Server,
         Self::Settings,
         Self::Stop,
+        Self::Terminal,
         Self::Up,
         Self::Upload,
     ];
@@ -265,6 +267,20 @@ impl Icon {
                     (6.5, 17.5),
                     (6.5, 6.5),
                 ]],
+                &[],
+            ),
+            Self::Terminal => (
+                &[
+                    &[
+                        (3.0, 4.0),
+                        (21.0, 4.0),
+                        (21.0, 20.0),
+                        (3.0, 20.0),
+                        (3.0, 4.0),
+                    ],
+                    &[(7.0, 9.0), (10.0, 12.0), (7.0, 15.0)],
+                    &[(12.0, 15.0), (17.0, 15.0)],
+                ],
                 &[],
             ),
             Self::Up => (

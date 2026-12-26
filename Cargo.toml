@@ -11,7 +11,7 @@ repository = "https://github.com/bink-r/cairn-ssh"
 publish = false
 
 [workspace.dependencies]
-cairn-core = { path = "crates/cairn-core", features = ["keychain"] }
+cairn-core = { path = "crates/cairn-core", features = ["keychain", "local-shell"] }
 # Pinned exactly: its API changes between minor versions.
 alacritty_terminal = { version = "=0.26.0", default-features = false }
 anyhow = "1"
@@ -30,6 +30,8 @@ eframe = { version = "0.38.1", default-features = false, features = [
     "x11",
 ] }
 egui_kittest = "0.38.1"
+# Waits for a shell on this computer. alacritty_terminal has it in its API.
+polling = "3.8"
 # The file picker of the operating system.
 rfd = { version = "0.18", default-features = false, features = ["wayland", "xdg-portal"] }
 # Only for looking up hashed names in known_hosts.

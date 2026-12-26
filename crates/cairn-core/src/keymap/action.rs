@@ -24,6 +24,8 @@ pub enum Action {
     NextTab,
     /// Switch to the previous tab.
     PreviousTab,
+    /// Open a terminal on this computer.
+    LocalTerminal,
     /// Show or hide the files on the server.
     ShowFiles,
     /// Type the command that is suggested.
@@ -48,6 +50,7 @@ impl Action {
         Action::CloseTab,
         Action::NextTab,
         Action::PreviousTab,
+        Action::LocalTerminal,
         Action::ShowFiles,
         Action::TakeSuggestion,
         Action::TakeSuggestedWord,
@@ -67,6 +70,7 @@ impl Action {
             Action::CloseTab => "Close tab",
             Action::NextTab => "Next tab",
             Action::PreviousTab => "Previous tab",
+            Action::LocalTerminal => "Local terminal",
             Action::ShowFiles => "Show files",
             Action::TakeSuggestion => "Take suggestion",
             Action::TakeSuggestedWord => "Take one word of it",

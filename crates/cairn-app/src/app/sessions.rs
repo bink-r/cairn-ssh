@@ -6,6 +6,7 @@
 use std::time::{Duration, Instant};
 
 use cairn_core::hosts::{HostId, HostProfile};
+use cairn_core::local::LocalShell;
 use cairn_core::session::TerminalOptions;
 use cairn_core::sftp::{Transfer, TransferState};
 use cairn_core::ssh::ConnectRequest;
@@ -26,6 +27,7 @@ use crate::{style, widgets};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Wish {
     Again,
+    OpenAgain,
     Now,
     Stop,
     Close,
@@ -34,7 +36,7 @@ enum Wish {
 impl Wish {
     fn icon(self) -> Icon {
         match self {
-            Wish::Again => Icon::Reload,
+            Wish::Again | Wish::OpenAgain => Icon::Reload,
             Wish::Now => Icon::Connect,
             Wish::Stop => Icon::Stop,
             Wish::Close => Icon::Close,
@@ -44,6 +46,7 @@ impl Wish {
     fn label(self) -> &'static str {
         match self {
             Wish::Again => "Connect again",
+            Wish::OpenAgain => "Open again",
             Wish::Now => "Connect now",
             Wish::Stop => "Stop",
             Wish::Close => "Close",
@@ -243,32 +246,12 @@ impl CairnApp {
         form: Option<ConnectForm>,
         place: Option<TabId>,
     ) {
-        let cell = terminal_view::cell_size(ctx, &self.theme, self.zoom);
-        // What is left of the content area next to the bars and the padding.
-        // The view corrects it when it is first shown.
-        let header = tab_bar::height(&self.theme);
-        let bars = if self.tabs.is_empty() {
-            // The strip above a page makes way for them.
-            header * 2.0 - self.theme.size.control_height
-        } else {
-            header
-        };
-        let padding = self.theme.spacing.s * 2.0;
-        let area = self.content_size
-            - egui::vec2(padding, bars + padding)
-            - style::terminal_frame(&self.theme).total_margin().sum();
-        let size = terminal_view::grid_size(area, cell).unwrap_or_default();
-
         let (host, port, user) = (
             request.host().to_owned(),
             request.port(),
             request.user().to_owned(),
         );
-        let options = TerminalOptions {
-            size,
-            scrollback: SCROLLBACK,
-            palette: Palette::from(&self.theme.color.terminal),
-        };
+        let options = self.terminal_options(ctx);
         let handle = Handle::Live(self.sessions.open(request, options));
         let mut session = Active::new(handle, &host, port, &user);
         session.saved = host_profile;
@@ -283,6 +266,40 @@ impl CairnApp {
         };
         self.show_screen(Screen::Tab(id));
         ctx.request_repaint();
+    }
+
+    /// Opens a terminal on this computer in a new tab. Only what the user does calls
+    /// this, never anything that comes from a server.
+    pub(super) fn open_local(&mut self, ctx: &egui::Context) {
+        let options = self.terminal_options(ctx);
+        let shell = LocalShell::usual(home_folder());
+        let handle = Handle::Live(self.sessions.open_local(shell, options));
+        let id = self.tabs.open(Active::local(handle), None);
+        self.show_screen(Screen::Tab(id));
+        ctx.request_repaint();
+    }
+
+    /// What a terminal starts with in a new tab.
+    fn terminal_options(&self, ctx: &egui::Context) -> TerminalOptions {
+        let cell = terminal_view::cell_size(ctx, &self.theme, self.zoom);
+        // What is left of the content area next to the bars and the padding.
+        // The view corrects it when it is first shown.
+        let header = tab_bar::height(&self.theme);
+        let bars = if self.tabs.is_empty() {
+            // The strip above a page makes way for them.
+            header * 2.0 - self.theme.size.control_height
+        } else {
+            header
+        };
+        let padding = self.theme.spacing.s * 2.0;
+        let area = self.content_size
+            - egui::vec2(padding, bars + padding)
+            - style::terminal_frame(&self.theme).total_margin().sum();
+        TerminalOptions {
+            size: terminal_view::grid_size(area, cell).unwrap_or_default(),
+            scrollback: SCROLLBACK,
+            palette: Palette::from(&self.theme.color.terminal),
+        }
     }
 
     /// The terminal on screen, once its session has one to show.
@@ -342,6 +359,7 @@ impl CairnApp {
                 return;
             }
             Phase::LoggingIn | Phase::AskSecret(_) => "Logging in\u{2026}".to_owned(),
+            _ if session.is_local => "Starting\u{2026}".to_owned(),
             _ => format!("Connecting to {}\u{2026}", session.host),
         };
         if connect::progress(ui, &self.theme, &name, &what) {
@@ -361,7 +379,9 @@ impl CairnApp {
             .as_ref()
             .map(|host| host.id().clone())
             .filter(|host| self.saved.hosts.get(host).is_some());
+        let is_local = tab.session.is_local;
         let remedies: &[Remedy] = match (&host, &tab.form) {
+            _ if is_local => &[Remedy::TryAgain, Remedy::Close],
             (Some(_), _) => &[Remedy::TryAgain, Remedy::EditHost, Remedy::Close],
             (None, Some(_)) => &[Remedy::BackToForm, Remedy::Close],
             (None, None) => &[Remedy::Close],
@@ -371,6 +391,7 @@ impl CairnApp {
         };
         let ctx = ui.ctx();
         match (remedy, host) {
+            (Remedy::TryAgain, _) if is_local => self.open_again(id),
             (Remedy::TryAgain, Some(host)) => self.connect_host(ctx, &host, Some(id)),
             (Remedy::EditHost, Some(host)) => {
                 self.show_screen(Screen::Hosts);
@@ -399,6 +420,7 @@ impl CairnApp {
         };
         let name = tab.session.name();
         let live = tab.session.phase == Phase::Connected;
+        let is_local = tab.session.is_local;
         let pasting = tab.pending_paste.is_some();
         let files_open = tab.files.open;
         // Once the shell is gone, the panel can only be opened for what is still
@@ -420,9 +442,12 @@ impl CairnApp {
                     let right = egui::Layout::right_to_left(egui::Align::Center);
                     ui.with_layout(right, |ui| {
                         if live {
-                            close =
-                                widgets::button(ui, &self.theme, Icon::Disconnect, "Disconnect")
-                                    .clicked();
+                            let (icon, label) = if is_local {
+                                (Icon::Close, "Close")
+                            } else {
+                                (Icon::Disconnect, "Disconnect")
+                            };
+                            close = widgets::button(ui, &self.theme, icon, label).clicked();
                         }
                         if has_files {
                             let files = widgets::labelled(&self.theme, Some(Icon::Folder), "Files");
@@ -435,6 +460,7 @@ impl CairnApp {
         match wish {
             Some(Wish::Close) => close = true,
             Some(Wish::Again) => self.connect_again(ui.ctx(), id),
+            Some(Wish::OpenAgain) => self.open_again(id),
             Some(Wish::Now) => {
                 if let Some(tab) = self.tabs.get(id) {
                     tab.session.connect_now(&self.sessions);
@@ -499,6 +525,10 @@ impl CairnApp {
                 )
             }
             Phase::Finishing(what) => (what.clone(), &[Wish::Close]),
+            Phase::Over(what) | Phase::Failed(what) if tab.session.is_local => {
+                (what.clone(), &[Wish::OpenAgain, Wish::Close])
+            }
+            _ if tab.session.is_local => ("Starting\u{2026}".to_owned(), &[Wish::Stop]),
             Phase::Over(what) if self.can_connect_again(tab) => {
                 (what.clone(), &[Wish::Again, Wish::Close])
             }
@@ -536,6 +566,13 @@ impl CairnApp {
             .saved
             .as_ref()
             .map_or(tab.form.is_some(), is_saved)
+    }
+
+    /// Starts another shell on this computer in a tab whose shell is over.
+    fn open_again(&mut self, id: TabId) {
+        if let Some(tab) = self.tabs.get_mut(id) {
+            tab.session.open_again(&self.sessions);
+        }
     }
 
     /// Starts another shell in a tab whose session is over.
@@ -615,6 +652,17 @@ impl CairnApp {
         }
     }
 
+    /// The same for a shell on this computer.
+    #[cfg(test)]
+    pub(super) fn attach_local(
+        &mut self,
+        fake: std::sync::Arc<crate::session::fake::FakeSession>,
+    ) -> TabId {
+        let id = self.tabs.open(Active::local(Handle::Fake(fake)), None);
+        self.show_screen(Screen::Tab(id));
+        id
+    }
+
     /// Opens a tab with a stand-in session and shows it.
     #[cfg(test)]
     pub(super) fn attach(
@@ -626,6 +674,11 @@ impl CairnApp {
         self.show_screen(Screen::Tab(id));
         id
     }
+}
+
+/// Where a terminal on this computer starts.
+fn home_folder() -> Option<std::path::PathBuf> {
+    directories::UserDirs::new().map(|dirs| dirs.home_dir().to_owned())
 }
 
 #[cfg(test)]

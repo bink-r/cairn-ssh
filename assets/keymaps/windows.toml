@@ -43,6 +43,10 @@ action = "previous-tab"
 keys = ["Ctrl+Shift+Tab"]
 
 [[bindings]]
+action = "local-terminal"
+keys = ["Ctrl+Shift+L"]
+
+[[bindings]]
 action = "show-files"
 keys = ["Ctrl+Shift+E"]
 

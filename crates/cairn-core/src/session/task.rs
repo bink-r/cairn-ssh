@@ -393,12 +393,12 @@ async fn verify(shared: &Shared, server: &Server, key: HostKey) -> Result<(), Co
 }
 
 /// Waits until the user wants to disconnect.
-async fn requested(disconnected: &mut watch::Receiver<bool>) {
+pub(super) async fn requested(disconnected: &mut watch::Receiver<bool>) {
     // An error means that the session was dropped, which counts as well.
     let _ = disconnected.wait_for(|requested| *requested).await;
 }
 
-enum End {
+pub(super) enum End {
     Exited {
         status: Option<u32>,
         was_killed: bool,
@@ -406,9 +406,21 @@ enum End {
     Lost,
 }
 
-async fn show_output(
+/// Where output comes from: a shell on a server, or one on this computer.
+pub(super) trait ReadShell {
+    /// The next output. It may be given up at any time without losing anything.
+    async fn read(&mut self) -> ShellOutput;
+}
+
+impl ReadShell for ShellReader {
+    async fn read(&mut self) -> ShellOutput {
+        ShellReader::read(self).await
+    }
+}
+
+pub(super) async fn show_output(
     shared: &Shared,
-    reader: &mut ShellReader,
+    reader: &mut impl ReadShell,
     replies: &mpsc::UnboundedSender<Vec<u8>>,
 ) -> End {
     let reply = |bytes: Vec<u8>| {

@@ -2,6 +2,8 @@
 //! end talks to it through a [`Session`] and never waits for the network.
 
 mod attempts;
+#[cfg(feature = "local-shell")]
+mod local;
 mod login;
 mod question;
 mod task;
@@ -21,6 +23,8 @@ pub use question::{AskReason, HostKeyQuestion, SecretQuestion, Trust};
 
 use crate::hosts::HostId;
 use crate::known_hosts::KnownHosts;
+#[cfg(feature = "local-shell")]
+use crate::local::{LocalError, LocalShell};
 use crate::secrets::{SecretError, SecretId, SecretStatus, SecretStore, Vault};
 use crate::sftp::{self, Files};
 use crate::ssh::{ConnectError, ConnectRequest, Credentials, SecretString};
@@ -116,6 +120,17 @@ pub enum CloseReason {
     Lost(Arc<ConnectError>),
     /// There was a shell before, but no new one could be started.
     NotRestored(Arc<ConnectError>),
+    /// The shell on this computer did not start.
+    #[cfg(feature = "local-shell")]
+    NotStarted(Arc<LocalError>),
+}
+
+/// How a session that is over starts another shell.
+enum Again {
+    /// Takes the next connection.
+    Server(mpsc::UnboundedSender<ConnectRequest>),
+    #[cfg(feature = "local-shell")]
+    Local(mpsc::UnboundedSender<()>),
 }
 
 /// Starts sessions and keeps track of them.
@@ -274,7 +289,50 @@ impl SessionManager {
             input,
             size,
             disconnect,
-            again,
+            again: Again::Server(again),
+            files,
+        };
+        self.sessions.insert(id.clone(), session);
+        id
+    }
+
+    /// Starts a shell on this computer and returns at once. The session has no host
+    /// key, no login, and no files, and its commands are neither suggested nor
+    /// remembered.
+    #[cfg(feature = "local-shell")]
+    pub fn open_local(&mut self, shell: LocalShell, options: TerminalOptions) -> SessionId {
+        self.started += 1;
+        let id = SessionId(format!("session-{}", self.started));
+
+        let (input, inputs) = mpsc::unbounded_channel();
+        let (size, sizes) = watch::channel(options.size);
+        let (disconnect, disconnected) = watch::channel(false);
+        let (again, requests) = mpsc::unbounded_channel();
+        let (known, _) = self.commands.of(None);
+        let shared = Arc::new(Shared::new(
+            options,
+            Arc::clone(&self.wake),
+            Arc::clone(&self.commands),
+            Guide::new(known),
+        ));
+        let (files, _) = sftp::channel(Arc::clone(&self.wake));
+        let channels = local::Channels {
+            replies: input.clone(),
+            inputs,
+            sizes,
+            disconnected,
+            requests,
+        };
+        if let Some(runtime) = &self.runtime {
+            runtime.spawn(local::run(Arc::clone(&shared), shell, channels));
+        }
+
+        let session = Session {
+            shared,
+            input,
+            size,
+            disconnect,
+            again: Again::Local(again),
             files,
         };
         self.sessions.insert(id.clone(), session);
@@ -380,8 +438,7 @@ pub struct Session {
     input: mpsc::UnboundedSender<Vec<u8>>,
     size: watch::Sender<TerminalSize>,
     disconnect: watch::Sender<bool>,
-    /// Takes the next connection of a session that is over.
-    again: mpsc::UnboundedSender<ConnectRequest>,
+    again: Again,
     files: Files,
 }
 
@@ -520,19 +577,45 @@ impl Session {
 
     /// Connects again once the session is over. The new shell gets the same
     /// terminal, below what is there. Everything is checked as for a new session,
-    /// the host key first. Does nothing if the session is not over.
+    /// the host key first. Does nothing if the session is not over, or if it is on
+    /// this computer.
     pub fn connect_again(&self, request: ConnectRequest) {
+        match &self.again {
+            Again::Server(again) => {
+                if self.starts_over() {
+                    // Fails only if the app is ending.
+                    let _ = again.send(request);
+                }
+            }
+            #[cfg(feature = "local-shell")]
+            Again::Local(_) => {}
+        }
+    }
+
+    /// Starts another shell on this computer once the one before is over. The text
+    /// stays, but Windows moves it up into the history. Does nothing if the session is not over, or if it is with a server.
+    #[cfg(feature = "local-shell")]
+    pub fn open_again(&self) {
+        if let Again::Local(again) = &self.again
+            && self.starts_over()
+        {
+            // Fails only if the app is ending.
+            let _ = again.send(());
+        }
+    }
+
+    /// Leaves the end behind. Returns `false` if the session is not over.
+    fn starts_over(&self) -> bool {
         {
             let mut status = self.shared.status();
             if !matches!(status.state, SessionState::Closed(_)) {
-                return;
+                return false;
             }
             // At once, so that a front end never asks twice.
             status.state = SessionState::Connecting;
         }
         self.disconnect.send_replace(false);
-        // Fails only if the app is ending.
-        let _ = self.again.send(request);
+        true
     }
 
     /// Does not wait any longer in [`SessionState::Waiting`].

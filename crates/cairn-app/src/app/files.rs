@@ -117,6 +117,8 @@ impl CairnApp {
         self.shown_tab().is_some_and(|tab| {
             let open = tab.files.open;
             match tab.session.phase {
+                // The files of this computer have programs of their own.
+                _ if tab.session.is_local => false,
                 Phase::Connected => true,
                 // To come back to what is still being copied.
                 Phase::Finishing(_) => open || matches!(tab.files.view.state, FilesState::Open),

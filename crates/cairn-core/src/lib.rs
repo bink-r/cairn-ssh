@@ -8,6 +8,8 @@ mod files;
 pub mod hosts;
 pub mod keymap;
 pub mod known_hosts;
+#[cfg(feature = "local-shell")]
+pub mod local;
 pub mod palette;
 pub mod secrets;
 pub mod session;

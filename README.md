@@ -47,6 +47,7 @@ https://github.com/user-attachments/assets/092860f3-28b8-49dd-93c2-a989b689458d
 - **Suggested commands.** Cairn finishes what you type with what you ran before on that server, and shows names that the
   server does not know in red. It works in bash and zsh, with nothing to install on the server. If the server has the shell fish,
   Cairn starts that.
+- **Local terminal.** One click opens PowerShell, or your own shell on macOS and Linux, in a tab next to your servers.
 - **Command palette.** Ctrl+K finds a host, an open tab, or an action.
 - **Connecting again.** If the connection to a saved host is lost, Cairn tries again for about ten minutes, and the
   text stays.
@@ -113,7 +114,7 @@ SSH agent, jump hosts, port forwarding, host certificates, signed packages, and 
 
 ## More
 
-- [Using Cairn](docs/guide.md): tabs, suggested commands, files, passwords, host keys, settings, and your own keybindings
+- [Using Cairn](docs/guide.md): tabs, a local terminal, suggested commands, files, passwords, host keys, settings, and your own keybindings
 - [Contributing](CONTRIBUTING.md): building, testing, and making packages
 
 The name comes from the stacks of stones that mark a path. Cairn has nothing to do with other projects of that name.

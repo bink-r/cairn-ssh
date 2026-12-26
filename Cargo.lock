@@ -878,6 +878,7 @@ dependencies = [
  "alacritty_terminal",
  "apple-native-keyring-store",
  "keyring-core",
+ "polling",
  "ring",
  "russh",
  "russh-sftp",

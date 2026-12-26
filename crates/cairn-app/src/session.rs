@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use cairn_core::hosts::HostProfile;
+use cairn_core::local::LocalError;
 use cairn_core::secrets::SecretError;
 use cairn_core::session::{
     CloseReason, HostKeyQuestion, SecretQuestion, Session, SessionId, SessionManager, SessionState,
@@ -83,12 +84,24 @@ impl From<SessionState> for Phase {
                 CloseReason::Lost(error) => {
                     Phase::Over(format!("Connection lost: {}.", describe(&*error)))
                 }
+                CloseReason::NotStarted(error) => {
+                    Phase::Failed(format!("{}{}", sentence(&*error), advice(&error)))
+                }
                 CloseReason::NotRestored(error) => {
                     let what = format!("Could not connect again: {}.", describe(&*error));
                     Phase::Over(with_advice(what, &error))
                 }
             },
         }
+    }
+}
+
+/// What to do about a shell on this computer that does not start.
+fn advice(error: &LocalError) -> &'static str {
+    match error {
+        LocalError::Missing => ". Repair Windows, or install PowerShell 7.",
+        LocalError::Start(_) => ". Check that your shell is installed and can be started.",
+        LocalError::Stopped => ". Try again.",
     }
 }
 
@@ -210,9 +223,15 @@ pub enum Handle {
     Fake(std::sync::Arc<fake::FakeSession>),
 }
 
+/// The name of a tab with a shell on this computer.
+const LOCAL_NAME: &str = "Local terminal";
+
 /// A session that the app has open.
 pub struct Active {
     pub handle: Handle,
+    /// The shell is on this computer. The host, the port, and the user mean nothing
+    /// then.
+    pub is_local: bool,
     pub host: String,
     pub port: u16,
     pub user: String,
@@ -228,12 +247,21 @@ impl Active {
     pub fn new(handle: Handle, host: &str, port: u16, user: &str) -> Self {
         Self {
             handle,
+            is_local: false,
             host: host.to_owned(),
             port,
             user: user.to_owned(),
             phase: Phase::Connecting,
             shells: 0,
             saved: None,
+        }
+    }
+
+    /// A session with a shell on this computer.
+    pub fn local(handle: Handle) -> Self {
+        Self {
+            is_local: true,
+            ..Self::new(handle, "", 0, "")
         }
     }
 
@@ -247,6 +275,9 @@ impl Active {
 
     /// `user@host`, with the port if it is not the usual one.
     pub fn name(&self) -> String {
+        if self.is_local {
+            return LOCAL_NAME.to_owned();
+        }
         let Self {
             user, host, port, ..
         } = self;
@@ -276,7 +307,9 @@ impl Active {
 
     /// Whether `request` is for the same user on the same server.
     pub fn is_at(&self, request: &ConnectRequest) -> bool {
-        (request.host(), request.port(), request.user()) == (&self.host, self.port, &self.user)
+        !self.is_local
+            && (request.host(), request.port(), request.user())
+                == (&self.host, self.port, &self.user)
     }
 
     /// Whether the terminal has something to read.
@@ -298,6 +331,21 @@ impl Active {
             }
             #[cfg(test)]
             Handle::Fake(fake) => fake.connect_again(&request),
+        }
+        self.update(manager);
+    }
+
+    /// Starts another shell on this computer in the same terminal, once the session is
+    /// over.
+    pub fn open_again(&mut self, manager: &SessionManager) {
+        match &self.handle {
+            Handle::Live(id) => {
+                if let Some(session) = manager.get(id) {
+                    session.open_again();
+                }
+            }
+            #[cfg(test)]
+            Handle::Fake(fake) => fake.record_wish("open again"),
         }
         self.update(manager);
     }

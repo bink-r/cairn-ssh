@@ -51,5 +51,9 @@ Only the newest version gets fixes.
 26. What begins with a space or seems to hold a secret is not remembered. Forgetting also deletes the file, and
     forgetting everything also the key.
 27. Commands never appear in errors, logs, or crash data. Names of programs from the server are only compared.
+28. Only a click or a key of the user opens a terminal on this computer. Nothing from a server can, and what is typed reaches only
+    the tab on screen.
+29. PowerShell is started by its full path, in quotes, and never looked up in `PATH`.
+30. Commands in a local terminal are never followed, suggested, or remembered.
 
 The tests cover most of these. For a new rule, break the code on purpose once, to see that a test notices.
