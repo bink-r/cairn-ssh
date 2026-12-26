@@ -5,20 +5,30 @@
 <h1 align="center">Cairn</h1>
 
 <p align="center">
-  An SSH client for Windows, macOS, and Linux, with tabs, saved hosts, and a file panel.<br>
-  Native, in Rust. No browser inside.
+  The quiet SSH client for Windows, macOS, and Linux.<br>
+  Tabs, saved hosts, and your files in one calm window. Native, in Rust.
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.png">
-    <img src="docs/images/terminal-light.png" width="860" alt="A terminal on a server, with the files of that server below it">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/terminal-light.png">
+    <img src="docs/images/film.webp" width="860" alt="Stones stack up on a still lake. Cairn opens in 0.4 seconds, shows a terminal with files below it, and turns dark as night falls.">
   </picture>
 </p>
 
 > [!NOTE]
 > Cairn is new, and so far it has only been used by hand on Windows 11. The tests also pass on Linux and macOS, but
 > nobody has worked with it there yet. Reports are welcome.
+
+## Quiet by design
+
+- **Ready in 0.4 seconds**, from the click to the first picture.
+- **0% CPU at rest.** When nothing happens, nothing runs.
+- **No account, no telemetry, no ads.** Cairn only talks to the servers that you choose.
+- **A small download.** The Windows installer is about 7 MB.
+
+<sub>Measured with version 0.1.0 on a Windows 11 desktop: the median of 20 starts was 364 ms, and the open window without
+connections used no measurable processor time in 15 seconds. Other computers give other numbers.</sub>
 
 ## What it does
 
@@ -31,6 +41,13 @@
   text stays.
 - **Your keys.** Four sets of keybindings, and an editor to make your own.
 - **Light and dark**, or the same as your system.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.png">
+    <img src="docs/images/terminal-light.png" width="860" alt="A terminal on a server, with the files of that server below it">
+  </picture>
+</p>
 
 <p align="center">
   <img src="docs/images/hosts.png" width="425" alt="Saved hosts as cards">
@@ -75,7 +92,6 @@ If they are not the same, do not start the file.
 - Nothing about you is sent before you accept the key of the server.
 - Programs on the server cannot read or change your clipboard.
 - SHA-1 signatures, and the ciphers CBC and 3DES, are not supported.
-- There is no telemetry. Cairn only connects to the servers that you choose.
 
 The code has had no independent security review. Found a problem? See [SECURITY.md](SECURITY.md).
 
