@@ -12,7 +12,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/terminal-light.png">
-    <img src="docs/images/film.webp" width="860" alt="Stones stack up on a still lake. Cairn opens in 0.4 seconds, shows a terminal with files below it, and turns dark as night falls.">
+    <img src="docs/images/film.webp" width="860" alt="Stones stack up on a still lake. Cairn opens in 0.4 seconds, finishes a command, shows a mistyped one in red, opens a terminal on your own computer, and turns dark as night falls.">
   </picture>
 </p>
 
@@ -124,3 +124,5 @@ The name comes from the stacks of stones that mark a path. Cairn has nothing to 
 Cairn is available under the [MIT license](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), whichever you
 choose. The fonts have [their own license](assets/fonts/README.md). Every package holds the license texts of all
 libraries.
+
+<sub>Made with help from [Claude](https://claude.com/claude-code).</sub>
