@@ -84,7 +84,9 @@ struct NoGraphics(String);
 
 impl std::fmt::Display for NoGraphics {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "there is no usable graphics driver: {}", self.0)
+        // Some of these messages end with a period, or even with ". ".
+        let reason = self.0.trim_end_matches(['.', ' ']);
+        write!(f, "there is no usable graphics driver: {reason}")
     }
 }
 
@@ -200,6 +202,13 @@ fn platform() -> Platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_driver_is_explained_in_clean_sentences() {
+        let error = NoGraphics("OpenGL: egui_glow requires opengl 2.0+. ".to_owned()).into();
+        let text = start_problem(&error);
+        assert!(text.contains("requires opengl 2.0+.\n\n"), "{text}");
+    }
 
     #[test]
     fn a_problem_at_the_start_says_what_to_do() {
