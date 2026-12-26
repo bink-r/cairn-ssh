@@ -232,3 +232,92 @@ fn a_local_session_never_becomes_one_with_a_server() {
     session.connect_again(request);
     assert!(is_over(session));
 }
+
+/// All text, from the oldest line to the newest.
+#[cfg(windows)]
+fn everything(session: &Session) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut snapshot = Snapshot::default();
+    let mut terminal = session.terminal();
+    terminal.scroll(Scroll::Top);
+    terminal.snapshot(&mut snapshot);
+    for back in (0..=snapshot.scrolled_lines()).rev() {
+        terminal.snapshot(&mut snapshot);
+        let rows = if back == 0 { usize::MAX } else { 1 };
+        for cells in snapshot.rows().take(rows) {
+            let row: String = cells.iter().map(|cell| cell.character).collect();
+            lines.push(row.trim_end().to_owned());
+        }
+        terminal.scroll(Scroll::Lines(-1));
+    }
+    while lines.last().is_some_and(String::is_empty) {
+        lines.pop();
+    }
+    lines
+}
+
+/// Waits until the console has drawn everything for the last size.
+#[cfg(windows)]
+fn settle(session: &Session) {
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(is_running(session));
+}
+
+#[cfg(windows)]
+#[test]
+fn text_survives_other_sizes_of_the_window() {
+    let mut fixture = Fixture::new();
+    let system = std::env::var("SystemRoot").unwrap();
+    let long = "x".repeat(60);
+    let count = format!("prompt $G&for /l %i in (1,1,40) do @echo line-%i-{long}-end");
+    let shell = LocalShell::running(
+        &format!(r"{system}\System32\cmd.exe"),
+        &["/d", "/k", &count],
+    );
+    let id = fixture.open(shell);
+    let session = fixture.get(&id);
+    wait_for(session, "prompt", |session| {
+        screen(session).trim_end().ends_with('>')
+    });
+    settle(session);
+    let before = everything(session);
+    let view = screen(session);
+    assert_eq!(
+        before.iter().filter(|line| line.ends_with("-end")).count(),
+        40
+    );
+
+    // Lower and back, in one go and as when dragging the edge.
+    for step in [&[9][..], &[20, 15, 11, 8, 6, 9, 14, 19]] {
+        for rows in step {
+            session.resize(TerminalSize::new(80, *rows));
+            std::thread::sleep(Duration::from_millis(16));
+        }
+        settle(session);
+        assert!(screen(session).trim_end().ends_with('>'));
+        session.resize(TerminalSize::new(80, 24));
+        settle(session);
+        assert_eq!(everything(session), before);
+        assert_eq!(screen(session), view);
+    }
+
+    // Narrower and back. A line that was cut may stay in two parts.
+    for (columns, rows) in [(50, 24), (80, 24), (43, 8), (100, 30), (80, 24)] {
+        session.resize(TerminalSize::new(columns, rows));
+        settle(session);
+        let all = everything(session).concat();
+        for number in 1..=40 {
+            let line = format!("line-{number}-{long}-end");
+            assert_eq!(all.matches(&line).count(), 1, "{line} at {columns}x{rows}");
+        }
+        assert!(screen(session).trim_end().ends_with('>'));
+    }
+
+    // The view follows new output, without the empty rows below the text.
+    type_text(session, "echo first&echo second\r");
+    wait_screen(session, "second", 2);
+    settle(session);
+    let shown = screen(session);
+    let last = shown.lines().last().unwrap();
+    assert_eq!(last, ">", "{shown}");
+}

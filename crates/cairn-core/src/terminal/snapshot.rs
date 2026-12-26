@@ -182,13 +182,15 @@ impl Snapshot {
         self.background
     }
 
-    /// Replaces the contents with the visible screen of `term`.
+    /// Replaces the contents with the visible screen of `term`. With `hidden_rows`
+    /// at its bottom out of sight, the view is not scrolled back.
     pub(super) fn fill<T: EventListener>(
         &mut self,
         term: &Term<T>,
         size: TerminalSize,
         palette: &Palette,
         selection: Option<SelectionRange>,
+        hidden_rows: usize,
     ) {
         let grid = term.grid();
         let overrides = term.colors();
@@ -196,8 +198,8 @@ impl Snapshot {
         let offset = grid.display_offset();
 
         self.size = size;
-        self.scrolled_lines = offset;
-        self.history_lines = grid.history_size();
+        self.scrolled_lines = offset.saturating_sub(hidden_rows);
+        self.history_lines = grid.history_size().saturating_sub(hidden_rows);
         self.background = palette.lookup(overrides, NamedColor::Background as usize);
         self.cells
             .resize(columns * usize::from(size.rows()), Cell::BLANK);

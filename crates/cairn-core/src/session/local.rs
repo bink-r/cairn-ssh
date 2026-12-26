@@ -2,17 +2,23 @@
 
 use std::convert::Infallible;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
+use tokio::time::sleep;
 
 use super::task::{End, ReadShell, requested, show_output};
 use super::{CloseReason, SessionState, Shared};
-use crate::local::{Control, LocalError, LocalShell, Output, start};
+use crate::local::{Control, LocalError, LocalShell, Output, REDRAWS, start};
 use crate::ssh::ShellOutput;
 use crate::terminal::TerminalSize;
 
 /// Stands between the output of two shells.
 const OPENED_AGAIN: &str = "\u{2500}\u{2500}\u{2500} Opened again \u{2500}\u{2500}\u{2500}";
+
+/// The time between two sizes while the user drags the edge of the window. What is
+/// drawn for one size must not arrive after the next.
+const BETWEEN_SIZES: Duration = Duration::from_millis(100);
 
 /// What the front end sends to the task.
 pub(super) struct Channels {
@@ -36,7 +42,11 @@ pub(super) async fn run(shared: Arc<Shared>, shell: LocalShell, mut channels: Ch
     loop {
         let reason = once(&shared, shell.clone(), &mut channels).await;
         shared.set_state(SessionState::Closed(reason));
-        if channels.requests.recv().await.is_none() {
+        let again = tokio::select! {
+            again = channels.requests.recv() => again,
+            never = follow_sizes(&shared, None, &mut channels.sizes) => match never {},
+        };
+        if again.is_none() {
             return;
         }
     }
@@ -47,6 +57,7 @@ async fn once(shared: &Shared, shell: LocalShell, channels: &mut Channels) -> Cl
     let mut disconnected = channels.disconnected.clone();
     // Later changes are sent once the shell runs.
     let size = *channels.sizes.borrow_and_update();
+    shared.terminal().resize(size);
     let started = tokio::select! {
         started = start(shell, size) => started,
         () = requested(&mut disconnected) => return CloseReason::ByUser,
@@ -71,12 +82,15 @@ async fn once(shared: &Shared, shell: LocalShell, channels: &mut Channels) -> Cl
         // PowerShell suggests commands itself, and what is done on this computer is
         // nobody's business.
         terminal.ignore_commands();
+        if REDRAWS {
+            terminal.expect_redraws();
+        }
     }
     shared.set_state(SessionState::Connected);
     let end = tokio::select! {
         end = show_output(shared, &mut output, &channels.replies) => end,
         never = send_input(&control, &mut channels.inputs) => match never {},
-        never = send_sizes(&control, &mut channels.sizes) => match never {},
+        never = follow_sizes(shared, Some(&control), &mut channels.sizes) => match never {},
         () = requested(&mut disconnected) => return CloseReason::ByUser,
     };
     match end {
@@ -103,10 +117,20 @@ async fn send_input(
     std::future::pending().await
 }
 
-async fn send_sizes(control: &Control, sizes: &mut watch::Receiver<TerminalSize>) -> Infallible {
+/// Gives the terminal, and the shell if there is one, every new size.
+async fn follow_sizes(
+    shared: &Shared,
+    control: Option<&Control>,
+    sizes: &mut watch::Receiver<TerminalSize>,
+) -> Infallible {
     while sizes.changed().await.is_ok() {
         let size = *sizes.borrow_and_update();
-        control.resize(size);
+        shared.terminal().resize(size);
+        if let Some(control) = control {
+            control.resize(size);
+        }
+        (shared.wake)();
+        sleep(BETWEEN_SIZES).await;
     }
     std::future::pending().await
 }

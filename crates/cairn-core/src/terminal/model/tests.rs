@@ -798,8 +798,11 @@ fn random_output_resizes_and_selections_do_not_panic() {
         SelectionKind::Lines,
     ];
     let sides = [CellSide::Left, CellSide::Right];
-    for _ in 0..100 {
+    for round in 0..200 {
         let mut terminal = terminal(8, 4);
+        if round % 2 == 0 {
+            terminal.expect_redraws();
+        }
         for _ in 0..30 {
             let bytes = noise(&mut random);
             terminal.advance(&bytes[..random.below(bytes.len().min(200))]);
@@ -817,4 +820,155 @@ fn random_output_resizes_and_selections_do_not_panic() {
             terminal.snapshot(&mut frame);
         }
     }
+}
+
+fn terminal_with_redraws(columns: u16, rows: u16) -> Terminal {
+    let mut terminal = terminal(columns, rows);
+    terminal.expect_redraws();
+    terminal
+}
+
+/// A terminal behind a console that draws the screen again. Lines 1 to 9 and a
+/// prompt, of which the last rows are on the screen.
+fn redrawn(rows: u16) -> Terminal {
+    let mut terminal = terminal_with_redraws(10, rows);
+    let text: String = (1..=9).map(|line| format!("line {line}\r\n")).collect();
+    terminal.advance(text.as_bytes());
+    terminal.advance(b">");
+    terminal
+}
+
+/// What the console draws after a new size.
+fn draw(terminal: &mut Terminal, rows: &[&str], cursor: (usize, usize)) {
+    let rows = rows.join("\x1b[K\r\n");
+    let (row, column) = cursor;
+    let drawing = format!("\x1b[?25l\x1b[H{rows}\x1b[K\x1b[{row};{column}H\x1b[?25h");
+    // It can arrive in parts.
+    for part in drawing.as_bytes().chunks(7) {
+        terminal.advance(part);
+    }
+}
+
+#[test]
+fn a_redrawn_screen_replaces_no_history() {
+    let mut terminal = redrawn(3);
+    assert_eq!(lines(&terminal), ["line 8", "line 9", ">"]);
+    terminal.resize(TerminalSize::new(10, 6));
+    draw(
+        &mut terminal,
+        &["line 8", "line 9", ">", "", "", ""],
+        (3, 2),
+    );
+    // As with any other program: the lines above come back into view.
+    let expected = ["line 5", "line 6", "line 7", "line 8", "line 9", ">"];
+    assert_eq!(lines(&terminal), expected);
+    assert!(!terminal.is_scrolled_back());
+    let frame = snapshot(&terminal);
+    assert_eq!((frame.scrolled_lines(), frame.history_lines()), (0, 4));
+    assert_eq!(frame.cursor().unwrap().position.row, 5);
+    // The program knows other rows than the user sees.
+    let at = |row| CellPosition { column: 2, row };
+    assert_eq!(terminal.program_cell(at(5)), at(2));
+    assert_eq!(terminal.program_cell(at(1)), at(0));
+
+    // The rows fill up, and the view follows.
+    terminal.advance(b"a\r\nb\r\nc\r\nd\r\ne");
+    assert_eq!(lines(&terminal), ["line 9", ">a", "b", "c", "d", "e"]);
+    assert!(!terminal.is_scrolled_back());
+    terminal.scroll(Scroll::Top);
+    assert_eq!(lines(&terminal)[0], "line 1");
+}
+
+#[test]
+fn scrolling_ends_above_the_empty_rows() {
+    let mut terminal = redrawn(3);
+    terminal.resize(TerminalSize::new(10, 5));
+    draw(&mut terminal, &["line 8", "line 9", ">", "", ""], (3, 2));
+    let newest = lines(&terminal);
+    terminal.scroll(Scroll::Lines(2));
+    assert!(terminal.is_scrolled_back());
+    assert_eq!(snapshot(&terminal).scrolled_lines(), 2);
+    assert_eq!(lines(&terminal)[0], "line 4");
+    // Output does not move what the user looks at.
+    terminal.advance(b"new");
+    assert_eq!(lines(&terminal)[0], "line 4");
+    terminal.scroll(Scroll::Lines(-9));
+    assert!(!terminal.is_scrolled_back());
+    terminal.scroll(Scroll::PageUp);
+    terminal.scroll(Scroll::Bottom);
+    assert_eq!(lines(&terminal)[..4], newest[..4]);
+    assert_eq!(lines(&terminal)[4], ">new");
+}
+
+#[test]
+fn a_cleared_redrawn_screen_stays_clear() {
+    let mut terminal = redrawn(3);
+    terminal.resize(TerminalSize::new(10, 5));
+    draw(&mut terminal, &["line 8", "line 9", ">", "", ""], (3, 2));
+    draw(&mut terminal, &[">", "", "", "", ""], (1, 2));
+    assert_eq!(lines(&terminal), [">", "", "", "", ""]);
+
+    // Also when the prompt is not at the top.
+    let mut terminal = redrawn(3);
+    terminal.resize(TerminalSize::new(10, 5));
+    draw(&mut terminal, &["line 8", "line 9", ">", "", ""], (3, 2));
+    draw(&mut terminal, &["", "", "", "", ""], (4, 1));
+    terminal.advance(b"\x1b[?25l\x1b[2;1H>\x1b[?25h");
+    assert_eq!(lines(&terminal), ["", ">", "", "", ""]);
+}
+
+#[test]
+fn a_redrawn_screen_that_gets_narrower_has_no_line_twice() {
+    let mut terminal = redrawn(3);
+    terminal.resize(TerminalSize::new(10, 7));
+    draw(
+        &mut terminal,
+        &["line 8", "line 9", ">", "", "", "", ""],
+        (3, 2),
+    );
+    terminal.resize(TerminalSize::new(5, 7));
+    draw(&mut terminal, &["line 8", "line 9", ">", "", ""], (5, 2));
+    let expected = ["line ", "7", "line ", "8", "line ", "9", ">"];
+    let expected = expected.map(str::trim_end);
+    assert_eq!(lines(&terminal), expected);
+
+    // Without a history there is nothing to show in place of the empty rows.
+    let mut terminal = terminal_with_redraws(10, 7);
+    terminal.advance(b"line 1\r\nline 2\r\n>");
+    terminal.resize(TerminalSize::new(5, 7));
+    draw(&mut terminal, &["line 1", "line 2", ">", "", ""], (5, 2));
+    assert_eq!(lines(&terminal), ["line", "1", "line", "2", ">", "", ""]);
+    assert_eq!(snapshot(&terminal).history_lines(), 0);
+}
+
+#[test]
+fn a_cut_line_of_a_redrawn_screen_keeps_both_parts() {
+    let mut terminal = terminal_with_redraws(10, 3);
+    terminal.advance(b"0123456789abcdefghij\r\nx\r\n>");
+    assert_eq!(lines(&terminal), ["abcdefghij", "x", ">"]);
+    terminal.resize(TerminalSize::new(20, 4));
+    draw(&mut terminal, &["abcdefghij", "x", ">", ""], (3, 2));
+    assert_eq!(lines(&terminal), ["0123456789", "abcdefghij", "x", ">"]);
+}
+
+#[test]
+fn a_redrawn_screen_keeps_the_selection_and_the_alternate_screen_apart() {
+    let mut terminal = redrawn(3);
+    let start = CellPosition { column: 0, row: 1 };
+    terminal.start_selection(SelectionKind::Lines, start, CellSide::Left);
+    assert_eq!(terminal.selected_text().as_deref(), Some("line 9"));
+    terminal.resize(TerminalSize::new(10, 5));
+    assert_eq!(terminal.selected_text().as_deref(), Some("line 9"));
+    terminal.clear_selection();
+
+    terminal.advance(b"\x1b[?1049h\x1b[Hfull");
+    assert_eq!(lines(&terminal), ["full", "", "", "", ""]);
+    terminal.resize(TerminalSize::new(10, 7));
+    draw(&mut terminal, &["full", "", "", "", "", "", ""], (1, 5));
+    assert_eq!(lines(&terminal)[0], "full");
+    terminal.advance(b"\x1b[?1049l");
+    let expected = [
+        "line 4", "line 5", "line 6", "line 7", "line 8", "line 9", ">",
+    ];
+    assert_eq!(lines(&terminal), expected);
 }

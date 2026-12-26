@@ -545,16 +545,26 @@ impl Session {
         Some((terminal.command_line()?, options))
     }
 
-    /// Changes the size of the terminal here and on the server.
+    /// Changes the size of the terminal here and for the shell. With a shell on this
+    /// computer it takes a moment, because both have to change together.
     pub fn resize(&self, size: TerminalSize) {
         let changed = self.size.send_if_modified(|current| {
             let changed = *current != size;
             *current = size;
             changed
         });
-        if changed {
+        if changed && !self.is_local() {
             self.terminal().resize(size);
         }
+    }
+
+    /// Whether the shell is one on this computer.
+    fn is_local(&self) -> bool {
+        #[cfg(feature = "local-shell")]
+        let is_local = matches!(self.again, Again::Local(_));
+        #[cfg(not(feature = "local-shell"))]
+        let is_local = false;
+        is_local
     }
 
     /// The files on the server. They can be opened once the shell is running.

@@ -268,10 +268,11 @@ impl TerminalView {
             return;
         }
         let modes = host.terminal().input_modes();
+        let position = host.terminal().program_cell(self.pointer_cell);
         for button in std::mem::take(&mut self.reported) {
             let action = MouseAction::Release(button);
             let held = keymap::Modifiers::default();
-            if let Some(bytes) = encode_mouse(action, self.pointer_cell, held, modes) {
+            if let Some(bytes) = encode_mouse(action, position, held, modes) {
                 host.send(bytes);
             }
         }
@@ -289,6 +290,7 @@ impl TerminalView {
         let is_over = response.contains_pointer();
         let (events, held) = ui.input(|input| (input.events.clone(), input.modifiers));
         let send = |action, position, held| {
+            let position = host.terminal().program_cell(position);
             if let Some(bytes) = encode_mouse(action, position, modifiers(held), modes) {
                 host.send(bytes);
             }

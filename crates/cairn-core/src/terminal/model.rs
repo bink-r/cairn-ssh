@@ -1,5 +1,7 @@
 //! The screen model.
 
+mod redraw;
+
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
@@ -14,6 +16,8 @@ use alacritty_terminal::vte::ansi::{
     Attr, CharsetIndex, ClearMode, CursorShape, CursorStyle, Handler, LineClearMode, Mode,
     PrivateMode, Processor, Rgb, StandardCharset, TabulationClearMode,
 };
+
+use redraw::Rest;
 
 use super::line::{Answered, CommandLine, Follower};
 use super::palette::Palette;
@@ -137,6 +141,7 @@ pub struct Terminal {
     limiter: OscLimiter,
     size: TerminalSize,
     scrollback: usize,
+    rest: Rest,
 }
 
 impl Terminal {
@@ -164,6 +169,7 @@ impl Terminal {
             limiter: OscLimiter::default(),
             size,
             scrollback,
+            rest: Rest::default(),
         }
     }
 
@@ -175,6 +181,7 @@ impl Terminal {
             self.parser.advance(&mut self.screen, part);
         });
         self.keep_view(before);
+        self.settle_view();
         self.screen.follower.after_output();
         self.screen.take_reply()
     }
@@ -220,14 +227,14 @@ impl Terminal {
             let before = self.view_position();
             self.parser.stop_sync(&mut self.screen);
             self.keep_view(before);
+            self.settle_view();
         }
         self.screen.take_reply()
     }
 
     /// Changes the size of the screen and reflows wrapped lines.
     pub fn resize(&mut self, size: TerminalSize) {
-        self.size = size;
-        self.screen.term.resize(size);
+        self.resize_screen(size);
     }
 
     /// Prepares for the output of another program. The text stays, and `note`
@@ -238,6 +245,10 @@ impl Terminal {
         self.end_sync();
         if self.screen.term.mode().contains(TermMode::ALT_SCREEN) {
             self.screen.term.swap_alt();
+        }
+        if !self.rest.is_left() {
+            // The next program starts without hidden rows.
+            self.screen.term.scroll_display(GridScroll::Bottom);
         }
         let fresh = Terminal::new(self.size, self.scrollback, self.screen.palette.clone());
         let mut old = std::mem::replace(self, fresh);
@@ -320,14 +331,15 @@ impl Terminal {
             Scroll::PageUp => GridScroll::PageUp,
             Scroll::PageDown => GridScroll::PageDown,
             Scroll::Top => GridScroll::Top,
-            Scroll::Bottom => GridScroll::Bottom,
+            Scroll::Bottom => return self.show_newest(),
         };
         self.screen.term.scroll_display(scroll);
+        self.after_scroll();
     }
 
     /// Whether the view is scrolled back into the history.
     pub fn is_scrolled_back(&self) -> bool {
-        self.screen.term.grid().display_offset() > 0
+        self.screen.term.grid().display_offset() > self.hidden_rows()
     }
 
     /// Starts a new selection at a cell of the visible screen.
@@ -435,6 +447,7 @@ impl Terminal {
             self.size,
             &self.screen.palette,
             self.selection_range(),
+            self.hidden_rows(),
         );
     }
 

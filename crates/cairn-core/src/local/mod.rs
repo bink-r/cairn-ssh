@@ -12,6 +12,9 @@ use std::path::PathBuf;
 pub use error::LocalError;
 pub(crate) use process::{Control, Output, start};
 
+/// Whether the system draws the whole screen again after a new size.
+pub(crate) const REDRAWS: bool = cfg!(windows);
+
 /// Which shell to start, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalShell {
