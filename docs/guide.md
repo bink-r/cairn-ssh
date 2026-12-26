@@ -23,6 +23,7 @@ presets; Settings shows those of the preset you use.
 | Ctrl+Tab, Ctrl+Shift+Tab | Next and previous tab |
 | Ctrl+Shift+E | Show or hide the files on the server |
 | Ctrl+K | Command palette: find an action, a tab, or a host |
+| Right or End, Alt+Right | Take a suggested command, or one word of it |
 
 - A mark on a tab tells that it is connecting (ring), needs an answer (question mark), has new
   output (dot), copies files (arrows), or has ended (dash).
@@ -33,6 +34,29 @@ presets; Settings shows those of the preset you use.
 - Closing the window asks first while shells are running or files are being copied. Closing a
   single tab only asks while files are being copied.
 - Each tab keeps 10,000 lines of history, which takes up to about 50 MB with 200 columns.
+
+## Suggested commands
+
+While you type at the prompt, the rest of a command that you ran before appears in gray. Right arrow or End takes
+all of it, and Alt+Right one word. It is only typed: Enter is always yours. Cairn also knows a few hundred common
+commands from the start, and suggests those that the server has.
+
+The name of a command that the server does not have is red and underlined once you have finished the word. Cairn does not know
+your own aliases, until you have used one. A wrong option or file name is not marked, because only the server knows.
+
+- **For each server apart.** What you ran on one is never suggested on another. "Connect without saving"
+  remembers until the tab closes.
+- **Encrypted.** The files are in `commands` in Cairn's configuration directory, and their key is in the keychain. Without a
+  keychain Cairn remembers only until it closes.
+- **Not remembered:** what you type without seeing it, such as a password, answers to a question, what begins with a
+  space, and what seems to hold a secret, such as `TOKEN=...` or `mysql -pSecret`. Cairn cannot recognize every secret. Begin
+  a command with a space if nobody may keep it.
+- **Forgetting:** "Forget commands" in the menu of a host, or "Forget all commands" in Settings.
+- **How it knows:** Cairn reads the line from the screen, and after the login it asks the server once which programs are
+  there. That does not go through your shell. Nothing is installed or changed on the server.
+
+If a server has the shell **fish**, Cairn starts it in place of your own shell, and then fish does all this in its own way.
+Your login shell stays what it is. Every part can be turned off under "Commands" in Settings.
 
 ## Connecting again
 
@@ -117,7 +141,7 @@ To forget a server, choose "Remove" under "Trusted servers" in Settings.
 ## Configuration
 
 Settings are in `settings.toml`, saved hosts in `hosts.toml`, saved host keys in
-`known_hosts`, the place of the last crash in `crash.txt`, and custom presets in `keymaps\*.toml`, all in:
+`known_hosts`, remembered commands in `commands`, the place of the last crash in `crash.txt`, and custom presets in `keymaps\*.toml`, all in:
 
 | System | Directory |
 | --- | --- |
@@ -152,7 +176,7 @@ keys = ["Ctrl+Shift+P"]
 
 - Modifiers are `Ctrl`, `Alt`, `Shift`, and `Cmd` (Mac only). Write the plus key as
   `Plus`.
-- `when` is `always` (the default), `selection`, or `no-selection`.
+- `when` is `always` (the default), `selection`, `no-selection`, or `suggestion`.
 - A key combination that is not bound goes to the remote shell. That is how
   Ctrl+C interrupts a program when nothing is selected.
 - A preset is rejected if two actions could apply to the same key press, or if a

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::{Settings, SettingsError, ThemeChoice};
 use crate::files::{Replacement, create_new};
 use crate::keymap::PresetId;
+use crate::suggest::CommandOptions;
 
 const SCHEMA: i64 = 1;
 
@@ -81,6 +82,12 @@ impl SettingsStore {
                 .map(ThemeChoice::from_name)
                 .unwrap_or_default(),
             animations: file.animations.unwrap_or(true),
+            commands: CommandOptions {
+                suggest: file.suggest_commands.unwrap_or(true),
+                mark_unknown: file.mark_unknown_commands.unwrap_or(true),
+                remember: file.remember_commands.unwrap_or(true),
+                start_fish: file.start_fish.unwrap_or(true),
+            },
         })
     }
 
@@ -103,6 +110,10 @@ impl SettingsStore {
                 .filter(|theme| *theme != ThemeChoice::default())
                 .map(|theme| theme.name().to_owned()),
             animations: (!settings.animations).then_some(false),
+            suggest_commands: (!settings.commands.suggest).then_some(false),
+            mark_unknown_commands: (!settings.commands.mark_unknown).then_some(false),
+            remember_commands: (!settings.commands.remember).then_some(false),
+            start_fish: (!settings.commands.start_fish).then_some(false),
         })
         .map_err(|source| SettingsError::Serialize {
             path: self.path.clone(),
@@ -184,6 +195,14 @@ struct SettingsFile {
     theme: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     animations: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    suggest_commands: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mark_unknown_commands: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    remember_commands: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    start_fish: Option<bool>,
 }
 
 #[cfg(test)]
@@ -252,6 +271,40 @@ mod tests {
             fs::read_to_string(store.path()).unwrap(),
             "schema = 1\nkeymap-preset = \"windows\"\ntheme = \"light\"\nanimations = false\n"
         );
+    }
+
+    #[test]
+    fn round_trips_what_is_suggested() {
+        let (_dir, store) = store();
+        let all = CommandOptions::default();
+        for commands in [
+            CommandOptions {
+                suggest: false,
+                ..all
+            },
+            CommandOptions {
+                mark_unknown: false,
+                ..all
+            },
+            CommandOptions {
+                remember: false,
+                ..all
+            },
+            CommandOptions {
+                start_fish: false,
+                ..all
+            },
+            all,
+        ] {
+            let settings = Settings {
+                commands,
+                ..Settings::default()
+            };
+            store.save(&settings).unwrap();
+            assert_eq!(store.load().unwrap(), settings);
+        }
+        // Only what differs from the defaults.
+        assert_eq!(fs::read_to_string(store.path()).unwrap(), "schema = 1\n");
     }
 
     #[test]

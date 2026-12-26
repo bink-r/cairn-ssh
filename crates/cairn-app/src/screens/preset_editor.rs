@@ -336,6 +336,7 @@ impl PresetEditor {
                 (Condition::Always, "Always"),
                 (Condition::Selection, "When text is selected"),
                 (Condition::NoSelection, "When nothing is selected"),
+                (Condition::Suggestion, "When a command is suggested"),
             ] {
                 if widgets::radio(ui, theme, &mut recorder.when, when, text).changed() {
                     recorder.error = None;
@@ -472,6 +473,7 @@ fn chords(
         Condition::Always,
         Condition::Selection,
         Condition::NoSelection,
+        Condition::Suggestion,
     ] {
         let mut bindings = keymap
             .chords_for(action)
@@ -561,6 +563,7 @@ fn condition_text(when: Condition) -> Option<&'static str> {
         Condition::Always => None,
         Condition::Selection => Some("when text is selected"),
         Condition::NoSelection => Some("when nothing is selected"),
+        Condition::Suggestion => Some("when a command is suggested"),
     }
 }
 

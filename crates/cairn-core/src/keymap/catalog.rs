@@ -224,9 +224,9 @@ mod tests {
 
     use Action::{
         CloseTab, CommandPalette, Copy, NewTab, NextTab, OpenSettings, Paste, PreviousTab,
-        ShowFiles, ZoomIn, ZoomOut, ZoomReset,
+        ShowFiles, TakeSuggestedWord, TakeSuggestion, ZoomIn, ZoomOut, ZoomReset,
     };
-    use Condition::{Always, Selection};
+    use Condition::{Always, Selection, Suggestion};
 
     type Row = (Action, &'static str, Condition);
 
@@ -243,6 +243,9 @@ mod tests {
         (NextTab, "Ctrl+Tab", Always),
         (PreviousTab, "Ctrl+Shift+Tab", Always),
         (ShowFiles, "Ctrl+Shift+E", Always),
+        (TakeSuggestion, "ArrowRight", Suggestion),
+        (TakeSuggestion, "End", Suggestion),
+        (TakeSuggestedWord, "Alt+ArrowRight", Suggestion),
         (CommandPalette, "Ctrl+K", Always),
         (OpenSettings, "Ctrl+,", Always),
     ];
@@ -262,6 +265,9 @@ mod tests {
         (NextTab, "Ctrl+Tab", Always),
         (PreviousTab, "Ctrl+Shift+Tab", Always),
         (ShowFiles, "Ctrl+Shift+E", Always),
+        (TakeSuggestion, "ArrowRight", Suggestion),
+        (TakeSuggestion, "End", Suggestion),
+        (TakeSuggestedWord, "Alt+ArrowRight", Suggestion),
         (CommandPalette, "Ctrl+K", Always),
         (OpenSettings, "Ctrl+,", Always),
     ];
@@ -279,6 +285,9 @@ mod tests {
         (NextTab, "Ctrl+Tab", Always),
         (PreviousTab, "Ctrl+Shift+Tab", Always),
         (ShowFiles, "Shift+Cmd+E", Always),
+        (TakeSuggestion, "ArrowRight", Suggestion),
+        (TakeSuggestion, "End", Suggestion),
+        (TakeSuggestedWord, "Alt+ArrowRight", Suggestion),
         (CommandPalette, "Cmd+K", Always),
         (OpenSettings, "Cmd+,", Always),
     ];
@@ -296,6 +305,9 @@ mod tests {
         (NextTab, "Ctrl+Tab", Always),
         (PreviousTab, "Ctrl+Shift+Tab", Always),
         (ShowFiles, "Ctrl+Shift+E", Always),
+        (TakeSuggestion, "ArrowRight", Suggestion),
+        (TakeSuggestion, "End", Suggestion),
+        (TakeSuggestedWord, "Alt+ArrowRight", Suggestion),
         (CommandPalette, "Ctrl+Shift+K", Always),
         (OpenSettings, "Ctrl+,", Always),
     ];
@@ -308,15 +320,33 @@ mod tests {
     }
 
     fn resolve(preset: BuiltinPreset, chord: &str, has_selection: bool) -> Resolution {
+        let context = KeyContext {
+            has_selection,
+            ..KeyContext::default()
+        };
+        resolve_in(preset, chord, context)
+    }
+
+    fn resolve_in(preset: BuiltinPreset, chord: &str, context: KeyContext) -> Resolution {
         let chord: KeyChord = chord.parse().unwrap();
-        catalog()
-            .get(&preset.id())
-            .unwrap()
-            .resolve(chord, KeyContext { has_selection })
+        catalog().get(&preset.id()).unwrap().resolve(chord, context)
     }
 
     fn check_table(preset: BuiltinPreset, table: &[Row]) {
         for &(action, chord, when) in table {
+            if when == Suggestion {
+                let context = KeyContext {
+                    has_suggestion: true,
+                    ..KeyContext::default()
+                };
+                assert_eq!(
+                    resolve_in(preset, chord, context),
+                    Resolution::Action(action)
+                );
+                // Without a suggestion the key is for the shell.
+                assert_eq!(resolve(preset, chord, false), Resolution::PassThrough);
+                continue;
+            }
             assert_eq!(
                 resolve(preset, chord, true),
                 Resolution::Action(action),

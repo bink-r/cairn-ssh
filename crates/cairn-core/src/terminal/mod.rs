@@ -4,6 +4,7 @@
 //! this module's public API, so that front ends do not depend on it.
 
 mod input;
+mod line;
 mod model;
 mod palette;
 mod snapshot;
@@ -12,6 +13,8 @@ pub use input::{
     MouseAction, MouseButton, encode_key, encode_mouse, encode_paste, encode_text, encode_wheel,
     paste_needs_confirmation,
 };
+pub(crate) use line::Answered;
+pub use line::CommandLine;
 pub use model::{CellSide, Scroll, SelectionKind, Terminal, TerminalSize};
 pub use palette::Palette;
 pub use snapshot::{Cell, CellPosition, CellStyle, CellWidth, Cursor, CursorShape, Snapshot};

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
 use tokio::task::{spawn_blocking, yield_now};
-use tokio::time::{Instant, sleep, sleep_until};
+use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use super::attempts::Attempts;
 use super::login::Prepared;
@@ -19,6 +19,7 @@ use crate::ssh::{
     ConnectError, ConnectRequest, Connection, Credentials, HostKey, Shell, ShellOutput,
     ShellReader, ShellWriter,
 };
+use crate::suggest::{PROBE, Programs};
 use crate::terminal::TerminalSize;
 
 /// How much output is processed before the front end gets a turn at the
@@ -31,6 +32,16 @@ const CLEANUP_TIMEOUT: Duration = Duration::from_secs(3);
 /// A connection that lasted this long was good. One that breaks sooner counts as
 /// another failed attempt, or a server that hangs up would be asked for ever.
 const GOOD_AFTER: Duration = Duration::from_secs(30);
+
+/// How long the shell may be held up by the question which programs there are.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The most that is read as the answer to it.
+const PROBE_LIMIT: usize = 1024 * 1024;
+
+/// Starts fish as a login shell. Every shell that is common on servers understands
+/// this.
+const START_FISH: &str = "exec fish -l";
 
 /// Stands between the output of two shells.
 const CONNECTED_AGAIN: &str = "\u{2500}\u{2500}\u{2500} Connected again \u{2500}\u{2500}\u{2500}";
@@ -168,7 +179,7 @@ async fn once(
         // Dropping the attempt also closes its connection.
         () = requested(&mut disconnected) => return (CloseReason::ByUser, None),
     };
-    let (connection, shell) = match started {
+    let (connection, shell, is_fish) = match started {
         Ok(started) => started,
         Err(error) => return (CloseReason::Failed(Arc::new(error)), None),
     };
@@ -182,6 +193,10 @@ async fn once(
     };
     if !is_first {
         shared.terminal().start_over(CONNECTED_AGAIN);
+    }
+    if is_fish {
+        // It suggests and remembers commands itself.
+        shared.terminal().ignore_commands();
     }
     let since = Instant::now();
     shared.set_state(SessionState::Connected);
@@ -240,14 +255,14 @@ async fn once(
     (reason, Some(since.elapsed()))
 }
 
-/// Connects, logs in, and starts the shell.
+/// Connects, logs in, and starts the shell. Also tells whether that is fish.
 async fn start(
     shared: &Arc<Shared>,
     known_hosts: &Arc<KnownHosts>,
     vault: &Vault,
     request: ConnectRequest,
     channels: &mut Channels,
-) -> Result<(Connection, Shell), ConnectError> {
+) -> Result<(Connection, Shell, bool), ConnectError> {
     let ConnectRequest {
         host,
         port,
@@ -274,10 +289,37 @@ async fn start(
 
     shared.set_state(SessionState::LoggingIn);
     login.log_in(shared, vault, &mut connection, &user).await?;
+
+    let options = shared.commands.options();
+    let mut programs = Programs::default();
+    let mut is_known = false;
+    if options.need_programs() {
+        // A server that does not answer is as good as any other, only without help.
+        let answer = timeout(PROBE_TIMEOUT, connection.ask(PROBE, PROBE_LIMIT)).await;
+        if let Some(found) = answer
+            .ok()
+            .flatten()
+            .and_then(|text| Programs::parse(&text))
+        {
+            programs = found;
+            is_known = true;
+        }
+    }
+    let names = is_known.then_some(programs.names);
+    shared.guide().set_programs(names);
+
     // Later changes are sent once the shell runs.
     let size = *channels.sizes.borrow_and_update();
-    let shell = connection.start_shell(size).await?;
-    Ok((connection, shell))
+    if options.start_fish && programs.has_fish && !programs.is_fish {
+        match connection.start_shell(size, Some(START_FISH)).await {
+            Ok(shell) => return Ok((connection, shell, true)),
+            // Then the shell of the user it is.
+            Err(ConnectError::ShellRefused) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    let shell = connection.start_shell(size, None).await?;
+    Ok((connection, shell, programs.is_fish))
 }
 
 /// The server a session wants to reach, and what is known about it.
@@ -389,6 +431,7 @@ async fn show_output(
                 ShellOutput::Data(data) => {
                     for chunk in data.chunks(PARSE_CHUNK_BYTES) {
                         let answer = shared.terminal().advance(chunk);
+                        shared.follow_commands();
                         reply(answer);
                         yield_now().await;
                     }
@@ -409,6 +452,7 @@ async fn show_output(
             },
             () = held_back => {
                 let answer = shared.terminal().end_sync();
+                shared.follow_commands();
                 reply(answer);
             }
         }

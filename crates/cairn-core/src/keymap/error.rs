@@ -103,6 +103,7 @@ fn condition_suffix(when: Condition) -> &'static str {
         Condition::Always => "",
         Condition::Selection => " when text is selected",
         Condition::NoSelection => " when no text is selected",
+        Condition::Suggestion => " when a command is suggested",
     }
 }
 

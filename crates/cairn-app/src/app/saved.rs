@@ -27,6 +27,13 @@ pub(super) enum View {
     Form(Box<HostForm>),
 }
 
+/// Whose commands are to be forgotten.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Forget {
+    Host(HostId),
+    All,
+}
+
 /// The state around saved hosts.
 pub(super) struct Saved {
     pub(super) hosts: Hosts,
@@ -36,6 +43,8 @@ pub(super) struct Saved {
     search: String,
     /// The host waiting for the user to confirm its deletion.
     pub(super) delete: Option<HostId>,
+    /// The commands waiting for the user to confirm that they are forgotten.
+    pub(super) forget: Option<Forget>,
     pub(super) picker: Picker,
     /// The open file picker and the form it was opened for.
     picking: Option<(u64, Receiver<Option<std::path::PathBuf>>)>,
@@ -60,6 +69,7 @@ impl Saved {
             again: None,
             search: String::new(),
             delete: None,
+            forget: None,
             picker,
             picking: None,
             browse: None,
@@ -227,6 +237,7 @@ impl CairnApp {
                     self.open_form(form);
                 }
             }
+            hosts::Request::ForgetCommands(id) => self.saved.forget = Some(Forget::Host(id)),
             hosts::Request::Delete(id) => self.saved.delete = Some(id),
             hosts::Request::New => {
                 self.saved.forms_opened += 1;
@@ -279,10 +290,13 @@ impl CairnApp {
         }
     }
 
-    /// Deletes a saved host and its secrets. A session with it goes on.
+    /// Deletes a saved host, its secrets, and its commands. A session with it goes on.
     pub(super) fn delete_host(&mut self, id: &HostId) {
         match self.saved.hosts.remove(id) {
-            Ok(orphaned) => self.sessions.forget_secrets(orphaned),
+            Ok(orphaned) => {
+                self.sessions.forget_secrets(orphaned);
+                self.sessions.forget_commands(id);
+            }
             Err(error) => self.notify(error),
         }
     }
@@ -344,7 +358,10 @@ impl CairnApp {
                 ignore_clicks: false,
             },
             |ui| {
-                let text = format!("This also deletes its {what} from the keychain.");
+                let text = format!(
+                    "This also deletes its {what} from the keychain, and the commands that Cairn \
+                     remembers for it."
+                );
                 ui.add(egui::Label::new(text).wrap());
             },
             |_| true,
@@ -355,6 +372,53 @@ impl CairnApp {
         self.saved.delete = None;
         if choice == widgets::Choice::Agree(0) {
             self.delete_host(host);
+        }
+        true
+    }
+    /// Asks whether to forget commands. Returns whether the dialog is done.
+    pub(super) fn forget_commands_dialog(
+        &mut self,
+        ctx: &egui::Context,
+        id: egui::Id,
+        what: &Forget,
+        opened: bool,
+    ) -> bool {
+        let whose = match what {
+            Forget::All => "all servers".to_owned(),
+            Forget::Host(host) => match self.saved.hosts.get(host) {
+                Some(profile) => profile.details().label().to_string(),
+                None => {
+                    self.saved.forget = None;
+                    return true;
+                }
+            },
+        };
+        let choice = widgets::dialog(
+            ctx,
+            &self.theme,
+            widgets::Dialog {
+                id,
+                title: &format!("Forget the commands of {whose}?"),
+                tone: widgets::Tone::Danger,
+                agree: &["Forget"],
+                opened,
+                ignore_clicks: false,
+            },
+            |ui| {
+                let text = "Cairn no longer suggests them. The history on the server itself stays.";
+                ui.add(egui::Label::new(text).wrap());
+            },
+            |_| true,
+        );
+        let Some(choice) = choice else {
+            return false;
+        };
+        self.saved.forget = None;
+        if choice == widgets::Choice::Agree(0) {
+            match what {
+                Forget::All => self.sessions.forget_all_commands(),
+                Forget::Host(host) => self.sessions.forget_commands(host),
+            }
         }
         true
     }

@@ -507,6 +507,7 @@ fn nothing_reaches_past_the_smallest_window() {
 }
 
 mod appearance;
+mod commands;
 mod files;
 mod host_key;
 mod hosts;

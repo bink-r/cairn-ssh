@@ -9,6 +9,8 @@ mod task;
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -17,14 +19,19 @@ use tokio::sync::{Notify, mpsc, oneshot, watch};
 
 pub use question::{AskReason, HostKeyQuestion, SecretQuestion, Trust};
 
+use crate::hosts::HostId;
 use crate::known_hosts::KnownHosts;
 use crate::secrets::{SecretError, SecretId, SecretStatus, SecretStore, Vault};
 use crate::sftp::{self, Files};
-use crate::ssh::{ConnectError, ConnectRequest, SecretString};
-use crate::terminal::{Palette, Terminal, TerminalSize};
+use crate::ssh::{ConnectError, ConnectRequest, Credentials, SecretString};
+use crate::suggest::{CommandOptions, Commands, CommandsError, Guide, LineHint, Take};
+use crate::terminal::{CommandLine, Palette, Terminal, TerminalSize};
 
 /// How long ending the app may wait for transfers.
 const STOP_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// How long commands are collected before they are written to disk together.
+const SAVE_DELAY: Duration = Duration::from_secs(1);
 
 /// Called from any thread when a session has something new to show. A session
 /// that is not on screen calls it less often, see [`Session::set_shown`].
@@ -119,6 +126,7 @@ pub struct SessionManager {
     started: u64,
     known_hosts: Arc<KnownHosts>,
     vault: Arc<Vault>,
+    commands: Arc<Commands>,
     wake: Wake,
 }
 
@@ -140,14 +148,81 @@ impl SessionManager {
             .thread_name("cairn-session")
             .enable_all()
             .build()?;
+        let vault = Arc::new(Vault::new(secrets));
         Ok(Self {
             runtime: Some(runtime),
             sessions: HashMap::new(),
             started: 0,
             known_hosts: Arc::new(known_hosts),
-            vault: Arc::new(Vault::new(secrets)),
+            commands: Arc::new(Commands::new(None, Arc::clone(&vault))),
+            vault,
             wake,
         })
+    }
+
+    /// Remembers the commands of saved hosts in `dir`, encrypted. Without this they
+    /// are forgotten when the manager is dropped. Call it before opening sessions.
+    #[must_use]
+    pub fn remember_commands_in(mut self, dir: PathBuf) -> Self {
+        self.commands = Arc::new(Commands::new(Some(dir), Arc::clone(&self.vault)));
+        self
+    }
+
+    /// Changes what is suggested and remembered. Whether fish is started matters for
+    /// shells that start after this.
+    pub fn set_command_options(&self, options: CommandOptions) {
+        self.commands.set_options(options);
+    }
+
+    /// Why commands are forgotten when Cairn closes, although they should not be.
+    pub fn commands_problem(&self) -> Option<Arc<CommandsError>> {
+        self.commands.problem()
+    }
+
+    /// Forgets the commands of a saved host, also on disk.
+    /// [`SessionManager::commands_problem`] tells if that did not work.
+    pub fn forget_commands(&self, host: &HostId) {
+        self.commands.forget(host);
+        let host = host.clone();
+        self.with_commands(|commands| async move { commands.delete(&host).await });
+    }
+
+    /// Forgets the commands of all hosts, also on disk, and their key.
+    pub fn forget_all_commands(&self) {
+        self.commands.forget_all();
+        self.with_commands(|commands| async move { commands.delete_all().await });
+    }
+
+    fn with_commands<F: Future<Output = ()> + Send + 'static>(
+        &self,
+        work: impl FnOnce(Arc<Commands>) -> F,
+    ) {
+        if let Some(runtime) = &self.runtime {
+            let work = work(Arc::clone(&self.commands));
+            let wake = Arc::clone(&self.wake);
+            runtime.spawn(async move {
+                work.await;
+                wake();
+            });
+        }
+    }
+
+    /// Writes the last commands. Cairn does not wait long for that.
+    fn save_commands(&self) {
+        let Some(runtime) = self
+            .runtime
+            .as_ref()
+            .filter(|_| self.commands.has_changes())
+        else {
+            return;
+        };
+        let (done, is_done) = std::sync::mpsc::channel();
+        let commands = Arc::clone(&self.commands);
+        runtime.spawn(async move {
+            commands.save_all().await;
+            let _ = done.send(());
+        });
+        let _ = is_done.recv_timeout(STOP_TIMEOUT);
     }
 
     /// Starts connecting and returns at once.
@@ -159,7 +234,21 @@ impl SessionManager {
         let (size, sizes) = watch::channel(options.size);
         let (disconnect, disconnected) = watch::channel(false);
         let (again, requests) = mpsc::unbounded_channel();
-        let shared = Arc::new(Shared::new(options, Arc::clone(&self.wake)));
+        let host = match &request.credentials {
+            Credentials::Saved(profile) => Some(profile.id()),
+            _ => None,
+        };
+        let (known, is_new) = self.commands.of(host);
+        if is_new {
+            let known = Arc::clone(&known);
+            self.with_commands(|commands| async move { commands.load(&known).await });
+        }
+        let shared = Arc::new(Shared::new(
+            options,
+            Arc::clone(&self.wake),
+            Arc::clone(&self.commands),
+            Guide::new(known),
+        ));
         let (files, service) = sftp::channel(Arc::clone(&self.wake));
         let channels = task::Channels {
             replies: input.clone(),
@@ -276,6 +365,7 @@ impl SessionManager {
 impl Drop for SessionManager {
     fn drop(&mut self) {
         self.stop_transfers();
+        self.save_commands();
         // The default would wait for tasks that do not end by themselves.
         // Their connections close with them.
         if let Some(runtime) = self.runtime.take() {
@@ -358,9 +448,44 @@ impl Session {
     /// Sends bytes to the shell. They are dropped if none is running.
     pub fn send(&self, input: Vec<u8>) {
         if !input.is_empty() && matches!(self.shared.status().state, SessionState::Connected) {
+            self.shared.terminal().before_input(&input);
             // Fails only if the session has just ended.
             let _ = self.input.send(input);
         }
+    }
+
+    /// What to show at the line that the user types. Nothing is suggested while the
+    /// user looks back or has selected something.
+    pub fn line_hint(&self) -> LineHint {
+        self.typed_line()
+            .map_or_else(LineHint::default, |(line, options)| {
+                self.shared.guide().hint(&line, options)
+            })
+    }
+
+    /// Types what [`Session::line_hint`] suggests, or its next word. It never presses
+    /// Enter. Returns `false` if there is nothing to take.
+    pub fn take_suggestion(&self, take: Take) -> bool {
+        let text = self
+            .typed_line()
+            .and_then(|(line, options)| self.shared.guide().take(&line, options, take));
+        match text {
+            Some(text) => {
+                self.send(text.into_bytes());
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn typed_line(&self) -> Option<(CommandLine, CommandOptions)> {
+        if !matches!(self.shared.status().state, SessionState::Connected) {
+            return None;
+        }
+        let mut options = self.shared.commands.options();
+        let terminal = self.shared.terminal();
+        options.suggest &= !(terminal.is_scrolled_back() || terminal.has_selection());
+        Some((terminal.command_line()?, options))
     }
 
     /// Changes the size of the terminal here and on the server.
@@ -425,6 +550,8 @@ struct Shared {
     /// The user does not want to wait for the next attempt.
     hurry: Notify,
     wake: Wake,
+    commands: Arc<Commands>,
+    guide: Mutex<Guide>,
 }
 
 struct Status {
@@ -449,7 +576,7 @@ enum Pending {
 }
 
 impl Shared {
-    fn new(options: TerminalOptions, wake: Wake) -> Self {
+    fn new(options: TerminalOptions, wake: Wake, commands: Arc<Commands>, guide: Guide) -> Self {
         Self {
             status: Mutex::new(Status {
                 state: SessionState::Connecting,
@@ -467,6 +594,8 @@ impl Shared {
             )),
             hurry: Notify::new(),
             wake,
+            commands,
+            guide: Mutex::new(guide),
         }
     }
 
@@ -478,6 +607,44 @@ impl Shared {
 
     fn terminal(&self) -> MutexGuard<'_, Terminal> {
         self.terminal.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn guide(&self) -> MutexGuard<'_, Guide> {
+        self.guide.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Remembers the commands that the last output was about.
+    fn follow_commands(&self) {
+        let (entered, answered) = {
+            let mut terminal = self.terminal();
+            (terminal.take_entered(), terminal.take_answered())
+        };
+        if entered.is_empty() && answered.is_empty() || !self.commands.options().remember {
+            return;
+        }
+        let known = {
+            let guide = self.guide();
+            let mut has_changed = false;
+            for answered in &answered {
+                has_changed |= guide.heard(answered);
+            }
+            for command in &entered {
+                has_changed |= guide.ran(command);
+            }
+            if !has_changed {
+                return;
+            }
+            Arc::clone(guide.commands())
+        };
+        if known.is_saving.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let commands = Arc::clone(&self.commands);
+        tokio::spawn(async move {
+            tokio::time::sleep(SAVE_DELAY).await;
+            known.is_saving.store(false, Ordering::Relaxed);
+            commands.save(&known).await;
+        });
     }
 
     /// Changes the state, unless the session is already over.

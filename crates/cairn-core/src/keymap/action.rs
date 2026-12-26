@@ -26,6 +26,10 @@ pub enum Action {
     PreviousTab,
     /// Show or hide the files on the server.
     ShowFiles,
+    /// Type the command that is suggested.
+    TakeSuggestion,
+    /// Type the next word of the command that is suggested.
+    TakeSuggestedWord,
     /// Open the command palette.
     CommandPalette,
     /// Open the settings screen.
@@ -45,6 +49,8 @@ impl Action {
         Action::NextTab,
         Action::PreviousTab,
         Action::ShowFiles,
+        Action::TakeSuggestion,
+        Action::TakeSuggestedWord,
         Action::CommandPalette,
         Action::OpenSettings,
     ];
@@ -62,6 +68,8 @@ impl Action {
             Action::NextTab => "Next tab",
             Action::PreviousTab => "Previous tab",
             Action::ShowFiles => "Show files",
+            Action::TakeSuggestion => "Take suggestion",
+            Action::TakeSuggestedWord => "Take one word of it",
             Action::CommandPalette => "Command palette",
             Action::OpenSettings => "Open settings",
         }

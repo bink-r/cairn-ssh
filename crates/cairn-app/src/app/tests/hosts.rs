@@ -26,7 +26,7 @@ use crate::session::Phase;
 use crate::session::fake::FakeSession;
 use crate::tabs::Tab;
 
-const LARGE: [f32; 2] = [1100.0, 720.0];
+pub(super) const LARGE: [f32; 2] = [1100.0, 720.0];
 const SIDEBAR: f32 = 208.0;
 const EMPTY: &str = "No saved hosts yet.";
 
@@ -553,7 +553,9 @@ fn deleting_asks_first_and_takes_the_secrets_along() {
 
     menu(&mut setup.harness, "Web", "Delete");
     let harness = &mut setup.harness;
-    harness.get_by_label("This also deletes its password from the keychain.");
+    harness.get_by_label(
+        "This also deletes its password from the keychain, and the commands that Cairn remembers for it.",
+    );
     assert!(button(harness, "Cancel").is_focused());
     press(harness, Modifiers::NONE, Key::Enter);
     assert!(!shows_heading(harness, "Delete Web?"));

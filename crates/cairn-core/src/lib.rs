@@ -14,5 +14,6 @@ pub mod session;
 pub mod settings;
 pub mod sftp;
 pub mod ssh;
+pub mod suggest;
 pub mod terminal;
 pub mod theme;

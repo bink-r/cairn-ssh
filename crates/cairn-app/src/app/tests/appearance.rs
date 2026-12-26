@@ -24,10 +24,12 @@ fn system(harness: &mut App, theme: egui::Theme) {
     harness.run();
 }
 
-fn choose(harness: &mut App, role: Role, label: &str) {
+pub(super) fn choose(harness: &mut App, role: Role, label: &str) {
     harness
         .get_by_role_and_label(Role::Button, "Settings")
         .click();
+    harness.run();
+    harness.get_by_role_and_label(role, label).scroll_to_me();
     harness.run();
     harness.get_by_role_and_label(role, label).click();
     harness.run();

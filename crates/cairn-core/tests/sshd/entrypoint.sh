@@ -7,7 +7,15 @@
 #   CAIRN_TEST_AUTH                 password (default) or keyboard-interactive
 #   CAIRN_TEST_HOST_KEY             ed25519 (default), rsa, ecdsa, or all three
 #   CAIRN_TEST_HOST_KEY_ALGORITHMS  if set, passed to sshd as HostKeyAlgorithms
+#   CAIRN_TEST_SHELL                login shell of user cairn; default /bin/bash
+#   CAIRN_TEST_FISH                 if set, the shell fish is there
 set -eu
+
+if [ -n "${CAIRN_TEST_FISH:-}" ]; then
+    ln -sf /usr/libexec/fish /usr/bin/fish
+fi
+usermod --shell "${CAIRN_TEST_SHELL:-/bin/bash}" cairn
+unset CAIRN_TEST_SHELL CAIRN_TEST_FISH
 
 password=${CAIRN_TEST_PASSWORD:-}
 authorized_keys=${CAIRN_TEST_AUTHORIZED_KEYS:-}

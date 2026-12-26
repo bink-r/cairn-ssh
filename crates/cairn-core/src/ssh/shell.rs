@@ -45,8 +45,13 @@ pub(crate) enum ShellOutput {
 pub(crate) struct ShellWriter(ChannelWriteHalf<Msg>);
 
 impl Connection {
-    /// Starts a shell in a new remote terminal.
-    pub(crate) async fn start_shell(&self, size: TerminalSize) -> Result<Shell, ConnectError> {
+    /// Starts a shell in a new remote terminal: `program`, or the one that the user
+    /// has on the server.
+    pub(crate) async fn start_shell(
+        &self,
+        size: TerminalSize,
+        program: Option<&str>,
+    ) -> Result<Shell, ConnectError> {
         let mut channel = self.handle.channel_open_session().await?;
         let mut early = Vec::new();
         channel
@@ -61,7 +66,10 @@ impl Connection {
             )
             .await?;
         confirm(&mut channel, &mut early).await?;
-        channel.request_shell(true).await?;
+        match program {
+            Some(program) => channel.exec(true, program).await?,
+            None => channel.request_shell(true).await?,
+        }
         confirm(&mut channel, &mut early).await?;
 
         let (reader, writer) = channel.split();
@@ -79,6 +87,28 @@ impl Connection {
 }
 
 impl Connection {
+    /// Runs a command next to the shell and returns what it prints, but no more than
+    /// `limit` bytes. `None` if the server does not allow it. Errors that the command
+    /// prints are left out.
+    pub(crate) async fn ask(&self, command: &str, limit: usize) -> Option<Vec<u8>> {
+        let mut channel = self.handle.channel_open_session().await.ok()?;
+        channel.exec(true, command).await.ok()?;
+        let mut answer = Vec::new();
+        confirm(&mut channel, &mut answer).await.ok()?;
+        loop {
+            match channel.wait().await {
+                Some(ChannelMsg::Data { data }) => answer.extend_from_slice(&data),
+                Some(ChannelMsg::Close) | None => return Some(answer),
+                Some(_) => {}
+            }
+            if answer.len() > limit {
+                // Dropping the channel would leave it open on the server.
+                let _ = channel.close().await;
+                return None;
+            }
+        }
+    }
+
     /// Opens a channel for files next to the shell.
     pub(crate) async fn open_files(&self) -> Result<ChannelStream<Msg>, SftpError> {
         // The connection may be ending, which the shell reports.

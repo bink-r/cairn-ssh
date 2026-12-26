@@ -457,6 +457,7 @@ pub mod fake {
         TransferState,
     };
     use cairn_core::ssh::ConnectRequest;
+    use cairn_core::suggest::{LineHint, Take};
     use cairn_core::terminal::{Palette, Terminal, TerminalSize};
     use cairn_core::theme::Theme;
 
@@ -606,6 +607,8 @@ pub mod fake {
         terminal: Mutex<Terminal>,
         sent: Mutex<Vec<Vec<u8>>>,
         resizes: Mutex<Vec<TerminalSize>>,
+        /// What is shown at the prompt.
+        pub hint: Mutex<LineHint>,
         decisions: Mutex<Vec<Answer>>,
         phase: Mutex<Phase>,
         shells: Mutex<usize>,
@@ -632,6 +635,7 @@ pub mod fake {
                 terminal: Mutex::new(Terminal::new(TerminalSize::default(), 1000, palette)),
                 sent: Mutex::default(),
                 resizes: Mutex::default(),
+                hint: Mutex::default(),
                 decisions: Mutex::default(),
                 shells: Mutex::new(usize::from(phase == Phase::Connected)),
                 wishes: Mutex::default(),
@@ -744,6 +748,19 @@ pub mod fake {
         fn resize(&self, size: TerminalSize) {
             lock(&self.resizes).push(size);
             lock(&self.terminal).resize(size);
+        }
+
+        fn line_hint(&self) -> LineHint {
+            lock(&self.hint).clone()
+        }
+
+        fn take_suggestion(&self, take: Take) -> bool {
+            let suggestion = lock(&self.hint).suggestion.take();
+            let has_any = suggestion.is_some();
+            if let Some(text) = suggestion {
+                lock(&self.sent).push(format!("{take:?}:{text}").into_bytes());
+            }
+            has_any
         }
     }
 }

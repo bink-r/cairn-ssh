@@ -77,6 +77,10 @@ pub struct SshServerOptions {
     /// The password to use instead of a random one, so that a test can look for
     /// it afterwards. Only used with `password_login`.
     pub password: Option<String>,
+    /// The login shell of the user.
+    pub shell: &'static str,
+    /// The shell fish is there too.
+    pub has_fish: bool,
 }
 
 impl Default for SshServerOptions {
@@ -88,6 +92,8 @@ impl Default for SshServerOptions {
             host_key: HostKey::default(),
             host_key_algorithms: None,
             password: None,
+            shell: "/bin/bash",
+            has_fish: false,
         }
     }
 }
@@ -136,6 +142,8 @@ impl SshServer {
             .with_env_var("CAIRN_TEST_AUTHORIZED_KEYS", options.authorized_keys)
             .with_env_var("CAIRN_TEST_AUTH", auth)
             .with_env_var("CAIRN_TEST_HOST_KEY", host_key)
+            .with_env_var("CAIRN_TEST_SHELL", options.shell)
+            .with_env_var("CAIRN_TEST_FISH", if options.has_fish { "1" } else { "" })
             .with_env_var(
                 "CAIRN_TEST_HOST_KEY_ALGORITHMS",
                 options.host_key_algorithms.unwrap_or_default(),

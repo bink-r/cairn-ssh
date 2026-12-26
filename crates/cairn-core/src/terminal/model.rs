@@ -15,6 +15,7 @@ use alacritty_terminal::vte::ansi::{
     PrivateMode, Processor, Rgb, StandardCharset, TabulationClearMode,
 };
 
+use super::line::{Answered, CommandLine, Follower};
 use super::palette::Palette;
 use super::snapshot::{CellPosition, Snapshot};
 use super::{InputModes, MouseEncoding, MouseReporting};
@@ -157,6 +158,7 @@ impl Terminal {
                 palette,
                 title: None,
                 reply: Vec::new(),
+                follower: Follower::default(),
             },
             parser: Processor::new(),
             limiter: OscLimiter::default(),
@@ -173,7 +175,36 @@ impl Terminal {
             self.parser.advance(&mut self.screen, part);
         });
         self.keep_view(before);
+        self.screen.follower.after_output();
         self.screen.take_reply()
+    }
+
+    /// Call this with what the user sends to the shell, before it is sent. The
+    /// terminal then knows the command that is being typed.
+    pub fn before_input(&mut self, bytes: &[u8]) {
+        self.screen.follower.before_input(&self.screen.term, bytes);
+    }
+
+    /// The command that is being typed at the prompt of the shell. `None` in other
+    /// programs, for answers to a question, and whenever it is not certain.
+    pub fn command_line(&self) -> Option<CommandLine> {
+        self.screen.follower.line(&self.screen.term)
+    }
+
+    /// Does not follow commands until [`Terminal::start_over`].
+    pub(crate) fn ignore_commands(&mut self) {
+        self.screen.follower.turn_off();
+    }
+
+    /// The commands that were run since the last call.
+    pub(crate) fn take_entered(&mut self) -> Vec<String> {
+        self.screen.follower.take_entered()
+    }
+
+    /// The commands since the last call to which there was an answer, up to the next
+    /// key of the user.
+    pub(crate) fn take_answered(&mut self) -> Vec<Answered> {
+        self.screen.follower.take_answered()
     }
 
     /// When a synchronized update that holds back output expires, if one is
@@ -292,6 +323,11 @@ impl Terminal {
             Scroll::Bottom => GridScroll::Bottom,
         };
         self.screen.term.scroll_display(scroll);
+    }
+
+    /// Whether the view is scrolled back into the history.
+    pub fn is_scrolled_back(&self) -> bool {
+        self.screen.term.grid().display_offset() > 0
     }
 
     /// Starts a new selection at a cell of the visible screen.
@@ -486,6 +522,7 @@ struct Screen {
     palette: Palette,
     title: Option<String>,
     reply: Vec<u8>,
+    follower: Follower,
 }
 
 impl Screen {
@@ -545,6 +582,7 @@ macro_rules! forward {
 
 impl Handler for Screen {
     fn input(&mut self, character: char) {
+        self.follower.output(character);
         let target = self.combining_target();
         Handler::input(&mut self.term, character);
 
@@ -560,6 +598,11 @@ impl Handler for Screen {
                 cell.push_zerowidth(mark);
             }
         }
+    }
+
+    fn linefeed(&mut self) {
+        self.follower.before_line_feed(&self.term);
+        Handler::linefeed(&mut self.term);
     }
 
     fn set_title(&mut self, title: Option<String>) {
@@ -605,7 +648,6 @@ impl Handler for Screen {
         fn put_tab(count: u16);
         fn backspace();
         fn carriage_return();
-        fn linefeed();
         fn newline();
         fn set_horizontal_tabstop();
         fn scroll_up(lines: usize);

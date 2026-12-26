@@ -24,6 +24,7 @@ pub enum Request {
     /// Another session, also if there is one already.
     OpenAnother(HostId),
     Edit(HostId),
+    ForgetCommands(HostId),
     Delete(HostId),
     New,
     ConnectUnsaved,
@@ -383,6 +384,7 @@ fn menu(ui: &mut Ui, theme: &Theme, host: &HostId, request: &mut Option<Request>
         ),
         (Icon::Plus, "Connect in new tab", Request::OpenAnother),
         (Icon::Rename, "Edit", Request::Edit),
+        (Icon::Close, "Forget commands", Request::ForgetCommands),
         (Icon::Delete, "Delete", Request::Delete),
     ] {
         if widgets::menu_item(ui, theme, icon, label).clicked() {

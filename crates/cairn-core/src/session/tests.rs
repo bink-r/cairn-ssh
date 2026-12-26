@@ -2,6 +2,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{CloseReason, SessionState, Shared, TerminalOptions};
+use crate::secrets::{MemoryStore, Vault};
+use crate::suggest::{Commands, Guide};
 use crate::terminal::{Palette, TerminalSize};
 use crate::theme::Theme;
 
@@ -17,7 +19,10 @@ fn shared() -> (Shared, Arc<AtomicUsize>) {
     let wake = Arc::new(move || {
         counter.fetch_add(1, Ordering::Relaxed);
     });
-    (Shared::new(options, wake), calls)
+    let vault = Arc::new(Vault::new(Arc::new(MemoryStore::default())));
+    let commands = Arc::new(Commands::new(None, vault));
+    let guide = Guide::new(commands.of(None).0);
+    (Shared::new(options, wake, commands, guide), calls)
 }
 
 /// The number of calls since the last time.

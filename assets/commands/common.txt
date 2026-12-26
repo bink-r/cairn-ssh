@@ -1,0 +1,458 @@
+# Commands that Cairn suggests from the start, if the server has the program.
+#
+# One command on each line. For the same beginning, the first one is suggested. Every
+# command has to be useful as it is, and may not delete, overwrite, stop, or restart
+# anything: a test refuses that. Lines that begin with "#" are left out.
+
+# Files and folders
+ls -la
+ls -lah
+ls -lhS
+ls -lt
+cd ..
+cd -
+cd ~
+cd /var/log
+cd /etc
+pwd
+tree -L 2
+find . -name
+find . -type f -name
+find . -type f -mtime -1
+find . -type f -size +100M
+find / -name
+du -sh *
+du -sh .
+du -h --max-depth=1
+df -h
+df -i
+cat /etc/os-release
+cat /etc/hosts
+cat /etc/passwd
+cat /etc/fstab
+cat /proc/cpuinfo
+cat /proc/meminfo
+less /var/log/syslog
+head -n 20
+tail -f
+tail -n 100
+tail -f /var/log/syslog
+tail -f /var/log/auth.log
+tail -f /var/log/nginx/access.log
+tail -f /var/log/nginx/error.log
+mkdir -p
+cp -r
+chmod +x
+chown -R
+ln -s
+stat
+file
+which
+whereis
+wc -l
+sort -u
+diff -u
+md5sum
+sha256sum
+touch
+nano
+vim
+rsync -avh --progress
+rsync -avhn
+scp -r
+tar -czvf
+tar -xzvf
+tar -tzvf
+zip -r
+unzip -l
+unzip
+gzip -k
+gunzip -k
+
+# Text
+grep -r
+grep -rn
+grep -rin
+grep -i
+grep -v
+awk '{print $1}'
+sed -n '1,20p'
+cut -d: -f1 /etc/passwd
+history
+history | grep
+history | tail -n 20
+echo $PATH
+echo $?
+env
+alias
+crontab -l
+date
+cal
+man
+jq .
+
+# The system
+uname -a
+hostname
+hostnamectl
+uptime
+whoami
+who
+w
+id
+last
+last -n 20
+lastlog
+free -h
+top
+htop
+btop
+vmstat 1
+iostat -x 1
+iotop
+ps aux
+ps aux | grep
+ps aux --sort=-%mem | head
+ps aux --sort=-%cpu | head
+ps -ef
+pgrep -a
+pstree -p
+lsof -i
+lsof -i -P -n
+lsblk
+lsblk -f
+lscpu
+lsusb
+lspci
+lsmod
+blkid
+mount
+mount | column -t
+findmnt
+nproc
+arch
+locale
+timedatectl
+timedatectl status
+localectl
+loginctl
+nvidia-smi
+sensors
+dmesg
+dmesg -T | tail -n 50
+sudo dmesg -T | tail -n 50
+sudo -i
+sudo -l
+sudo !!
+su -
+screen -ls
+screen -r
+tmux
+tmux ls
+tmux attach
+tmux new -s
+watch -n 1
+time
+
+# Services
+systemctl status
+systemctl list-units --type=service
+systemctl list-units --type=service --state=running
+systemctl list-units --failed
+systemctl list-unit-files --type=service
+systemctl list-timers
+systemctl --failed
+systemctl is-active
+systemctl is-enabled
+systemctl cat
+systemctl show
+systemctl --user status
+sudo systemctl status
+sudo systemctl start
+sudo systemctl enable
+sudo systemctl enable --now
+sudo systemctl daemon-reload
+service --status-all
+
+# Logs
+journalctl -xe
+journalctl -f
+journalctl -b
+journalctl -u
+journalctl -fu
+journalctl -p err -b
+journalctl --since today
+journalctl --since "1 hour ago"
+journalctl --disk-usage
+sudo journalctl -xe
+sudo journalctl -f
+sudo journalctl -u
+sudo journalctl -fu
+sudo tail -f /var/log/auth.log
+sudo tail -f /var/log/syslog
+sudo less /var/log/syslog
+
+# Networks
+ip a
+ip addr
+ip -br a
+ip route
+ip link
+ip neigh
+ifconfig
+netstat -tulpn
+ss -tulpn
+ss -tlnp
+ss -s
+sudo ss -tulpn
+sudo netstat -tulpn
+ping -c 4
+ping -c 4 1.1.1.1
+traceroute
+mtr
+dig
+dig +short
+nslookup
+host
+curl -I
+curl -v
+curl -sS
+curl -L -O
+curl ifconfig.me
+wget
+wget -c
+nmap -sn
+tcpdump -i any
+sudo tcpdump -i any -n
+nc -zv
+ssh
+ssh -v
+ssh-keygen -t ed25519
+ssh-keygen -lf
+ssh-copy-id
+sudo ufw status
+sudo ufw status verbose
+sudo ufw status numbered
+sudo iptables -L -n -v
+sudo nft list ruleset
+sudo fail2ban-client status
+sudo fail2ban-client status sshd
+wg show
+sudo wg show
+tailscale status
+tailscale ip -4
+resolvectl status
+nmcli device status
+nmcli connection show
+
+# Packages
+apt list --installed
+apt list --upgradable
+apt search
+apt show
+apt policy
+sudo apt update
+sudo apt upgrade
+sudo apt update && sudo apt upgrade
+sudo apt install
+dpkg -l
+dpkg -l | grep
+dpkg -L
+dpkg -S
+dnf list installed
+dnf search
+dnf info
+sudo dnf upgrade
+sudo dnf install
+yum list installed
+sudo yum update
+sudo yum install
+rpm -qa
+rpm -ql
+pacman -Q
+pacman -Ss
+sudo pacman -Syu
+sudo pacman -S
+apk info
+apk search
+sudo zypper refresh
+sudo zypper update
+sudo zypper install
+snap list
+snap find
+flatpak list
+brew list
+brew update
+brew outdated
+
+# Git
+git status
+git status -sb
+git pull
+git pull --ff-only
+git fetch
+git fetch --all --prune
+git push
+git push -u origin
+git add .
+git add -p
+git commit -m
+git commit
+git diff
+git diff --staged
+git diff --stat
+git log
+git log --oneline
+git log --oneline --graph --all
+git log --oneline -n 20
+git log -p
+git show
+git branch
+git branch -a
+git switch
+git switch -c
+git checkout -b
+git merge
+git stash
+git stash list
+git stash pop
+git remote -v
+git tag
+git blame
+git clone
+git config --list
+git rev-parse HEAD
+git submodule update --init --recursive
+
+# Containers
+docker ps
+docker ps -a
+docker images
+docker logs -f
+docker logs --tail 100
+docker logs --tail 100 -f
+docker exec -it
+docker inspect
+docker stats
+docker stats --no-stream
+docker top
+docker port
+docker system df
+docker network ls
+docker volume ls
+docker info
+docker version
+docker pull
+docker build -t
+docker run --rm -it
+docker compose ps
+docker compose up -d
+docker compose logs -f
+docker compose logs -f --tail 100
+docker compose pull
+docker compose build
+docker compose config
+docker compose exec
+docker-compose ps
+docker-compose up -d
+docker-compose logs -f
+sudo docker ps
+sudo docker ps -a
+sudo docker compose ps
+sudo docker compose up -d
+sudo docker compose logs -f
+podman ps
+podman ps -a
+podman images
+podman logs -f
+kubectl get pods
+kubectl get pods -A
+kubectl get nodes
+kubectl get svc
+kubectl get deployments
+kubectl get events --sort-by=.lastTimestamp
+kubectl describe pod
+kubectl logs -f
+kubectl config get-contexts
+kubectl top pods
+helm list -A
+
+# Web servers and databases
+sudo nginx -t
+nginx -t
+nginx -v
+sudo nginx -T
+sudo apachectl configtest
+apachectl -S
+sudo certbot certificates
+sudo certbot renew --dry-run
+caddy validate
+psql -l
+sudo -u postgres psql
+pg_lsclusters
+mysql -u root -p
+redis-cli ping
+redis-cli info
+sqlite3
+php -v
+php -m
+composer install
+composer outdated
+composer show
+
+# Programming
+python3
+python3 --version
+python3 -m venv .venv
+python3 -m http.server
+pip list
+pip install -r requirements.txt
+pip3 list
+node --version
+npm install
+npm ci
+npm run
+npm run build
+npm run dev
+npm start
+npm test
+npm outdated
+pnpm install
+yarn install
+pm2 list
+pm2 logs
+pm2 status
+make
+make install
+make -j$(nproc)
+cmake -B build
+cargo build --release
+cargo run
+cargo test
+cargo check
+rustc --version
+rustup show
+go build ./...
+go test ./...
+go version
+java -version
+mvn package
+gradle build
+gcc --version
+ansible --version
+terraform plan
+terraform fmt
+
+# Disks
+sudo fdisk -l
+sudo lsof -i -P -n
+sudo du -sh /var/log
+sudo du -h --max-depth=1 /
+sudo smartctl -a /dev/sda
+zpool status
+zfs list
+sudo mdadm --detail /dev/md0
+cat /proc/mdstat
+sudo pvs
+sudo vgs
+sudo lvs

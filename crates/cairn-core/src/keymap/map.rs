@@ -11,6 +11,8 @@ const SCHEMA: i64 = 1;
 pub struct KeyContext {
     /// Whether text is selected in the focused terminal.
     pub has_selection: bool,
+    /// Whether a command is suggested in the focused terminal.
+    pub has_suggestion: bool,
 }
 
 /// When a binding applies.
@@ -24,6 +26,8 @@ pub enum Condition {
     Selection,
     /// Only while no text is selected.
     NoSelection,
+    /// Only while a command is suggested.
+    Suggestion,
 }
 
 impl Condition {
@@ -33,6 +37,7 @@ impl Condition {
             Condition::Always => true,
             Condition::Selection => context.has_selection,
             Condition::NoSelection => !context.has_selection,
+            Condition::Suggestion => context.has_suggestion,
         }
     }
 
@@ -124,7 +129,8 @@ impl Keymap {
     pub fn bind(&mut self, binding: Binding) -> Result<(), KeymapError> {
         let chord = binding.chord.normalized()?;
         let binding = Binding { chord, ..binding };
-        if chord.would_swallow_typing() {
+        let is_free = binding.when == Condition::Suggestion && chord.may_take_a_suggestion();
+        if chord.would_swallow_typing() && !is_free {
             return Err(KeymapError::SwallowsTyping { chord });
         }
 
@@ -305,9 +311,11 @@ mod tests {
 
     const SELECTED: KeyContext = KeyContext {
         has_selection: true,
+        has_suggestion: false,
     };
     const UNSELECTED: KeyContext = KeyContext {
         has_selection: false,
+        has_suggestion: false,
     };
 
     fn id() -> PresetId {
@@ -639,5 +647,40 @@ mod tests {
         let none = empty();
         let text = none.to_toml().unwrap();
         assert_eq!(Keymap::from_toml(id(), &text).unwrap(), none);
+    }
+
+    #[test]
+    fn a_key_for_typing_may_only_take_a_suggestion() {
+        let mut keymap = empty();
+        for text in ["ArrowRight", "Tab"] {
+            let take = |when| binding(text, Action::TakeSuggestion, when);
+            for when in [Condition::Always, Condition::NoSelection] {
+                let refused = keymap.bind(take(when));
+                assert!(
+                    matches!(refused, Err(KeymapError::SwallowsTyping { .. })),
+                    "{text}"
+                );
+            }
+            keymap.bind(take(Condition::Suggestion)).unwrap();
+            let suggested = KeyContext {
+                has_suggestion: true,
+                ..UNSELECTED
+            };
+            assert_eq!(
+                keymap.resolve(chord(text), UNSELECTED),
+                Resolution::PassThrough
+            );
+            assert_eq!(
+                keymap.resolve(chord(text), suggested),
+                Resolution::Action(Action::TakeSuggestion)
+            );
+        }
+        for text in ["Enter", "A", "Space", "Backspace", "Escape", "ArrowUp"] {
+            let refused = keymap.bind(binding(text, Action::TakeSuggestion, Condition::Suggestion));
+            assert!(
+                matches!(refused, Err(KeymapError::SwallowsTyping { .. })),
+                "{text}"
+            );
+        }
     }
 }

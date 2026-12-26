@@ -102,6 +102,8 @@ fn every_shipped_theme_has_readable_text_and_controls() {
             ("surface.panel", color.surface.panel),
             ("surface.raised", color.surface.raised),
             ("surface.overlay", color.surface.overlay),
+            // Suggestions are `text.muted`, and unknown commands `status.danger`.
+            ("terminal.background", color.terminal.background),
         ];
         let foregrounds = [
             ("text.primary", color.text.primary),

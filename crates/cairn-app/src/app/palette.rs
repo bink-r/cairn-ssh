@@ -109,6 +109,8 @@ impl CairnApp {
             Action::NextTab | Action::PreviousTab => !self.tabs.is_empty(),
             Action::NewTab | Action::OpenSettings => true,
             Action::ShowFiles => self.can_toggle_files(),
+            // Only at the prompt, which is behind the palette.
+            Action::TakeSuggestion | Action::TakeSuggestedWord => false,
             // Open already.
             Action::CommandPalette => false,
         }

@@ -42,6 +42,16 @@ action = "show-files"
 keys = ["Cmd+Shift+E"]
 
 [[bindings]]
+action = "take-suggestion"
+keys = ["ArrowRight", "End"]
+when = "suggestion"
+
+[[bindings]]
+action = "take-suggested-word"
+keys = ["Alt+ArrowRight"]
+when = "suggestion"
+
+[[bindings]]
 action = "command-palette"
 keys = ["Cmd+K"]
 

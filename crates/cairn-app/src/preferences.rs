@@ -11,6 +11,7 @@ use cairn_core::keymap::{
     PresetError, PresetId, PresetStore,
 };
 use cairn_core::settings::{Settings, SettingsStore, ThemeChoice};
+use cairn_core::suggest::CommandOptions;
 
 use crate::errors::{describe, sentence};
 
@@ -110,6 +111,18 @@ impl Preferences {
     /// [`Preferences::choose_theme`].
     pub fn set_animations(&mut self, animations: bool) -> Option<String> {
         self.settings.animations = animations;
+        self.save_settings("The choice stays until Cairn closes.")
+    }
+
+    /// What is suggested and remembered at the prompt.
+    pub fn commands(&self) -> CommandOptions {
+        self.settings.commands
+    }
+
+    /// Saves what is suggested and remembered. Returns a message like
+    /// [`Preferences::choose_theme`].
+    pub fn set_commands(&mut self, commands: CommandOptions) -> Option<String> {
+        self.settings.commands = commands;
         self.save_settings("The choice stays until Cairn closes.")
     }
 

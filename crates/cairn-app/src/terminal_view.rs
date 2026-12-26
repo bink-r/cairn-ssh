@@ -7,6 +7,7 @@ use std::sync::{Arc, MutexGuard};
 
 use cairn_core::keymap;
 use cairn_core::session::Session;
+use cairn_core::suggest::{LineHint, Take};
 use cairn_core::terminal::{
     Cell, CellPosition, CellSide, CellWidth, CursorShape, MouseAction, MouseButton, MouseReporting,
     Scroll, SelectionKind, Snapshot, Terminal, TerminalSize, encode_mouse, encode_wheel,
@@ -34,6 +35,10 @@ pub trait TerminalHost {
     fn send(&self, input: Vec<u8>);
     /// Changes the size of the terminal here and on the server.
     fn resize(&self, size: TerminalSize);
+    /// What to show at the line that is being typed.
+    fn line_hint(&self) -> LineHint;
+    /// Types what is suggested. Returns whether there was anything.
+    fn take_suggestion(&self, take: Take) -> bool;
 }
 
 impl TerminalHost for Session {
@@ -47,6 +52,14 @@ impl TerminalHost for Session {
 
     fn resize(&self, size: TerminalSize) {
         Session::resize(self, size);
+    }
+
+    fn line_hint(&self) -> LineHint {
+        Session::line_hint(self)
+    }
+
+    fn take_suggestion(&self, take: Take) -> bool {
+        Session::take_suggestion(self, take)
     }
 }
 
@@ -83,6 +96,8 @@ pub fn grid_size(area: Vec2, cell: Vec2) -> Option<TerminalSize> {
 pub struct TerminalView {
     /// Reused, so that a frame does not allocate the whole screen.
     snapshot: Snapshot,
+    /// What is shown at the line that is being typed.
+    hint: LineHint,
     glyphs: Glyphs,
     /// A selection is being dragged.
     selecting: bool,
@@ -194,6 +209,11 @@ impl TerminalView {
             ui.ctx().request_repaint();
         }
         let active = focused && state.live && ui.input(|input| input.focused);
+        self.hint = if focused && state.live && state.in_front {
+            host.line_hint()
+        } else {
+            LineHint::default()
+        };
         let painter = ui.painter_at(rect);
         let font_size = theme.typography.terminal * state.zoom;
         self.paint(&painter, theme, grid, rect, font_size, active);
@@ -458,7 +478,7 @@ impl TerminalView {
         font_size: f32,
         active: bool,
     ) {
-        let snapshot = &self.snapshot;
+        let (snapshot, hint) = (&self.snapshot, &self.hint);
         let background = style::color(snapshot.background());
         // As round as the card that it lies on.
         painter.rect_filled(rect, style::card_radius(theme), background);
@@ -486,10 +506,21 @@ impl TerminalView {
                     continue;
                 }
                 let area = grid.rect(column, row, span(cell));
-                let color = style::color(cell.foreground);
+                let is_unknown = hint.unknown.iter().any(|unknown| {
+                    usize::from(unknown.row) == row && usize::from(unknown.column) == column
+                });
+                let color = if is_unknown {
+                    style::color(theme.color.status.danger)
+                } else {
+                    style::color(cell.foreground)
+                };
                 self.glyphs.draw(painter, area, cell, color);
                 let decorations = [
-                    (cell.style.underline, area.bottom() - line * 2.0),
+                    // The line is for who does not see the difference in color.
+                    (
+                        cell.style.underline || is_unknown,
+                        area.bottom() - line * 2.0,
+                    ),
                     (cell.style.strikethrough, area.center().y),
                 ];
                 for (wanted, top) in decorations {
@@ -511,6 +542,16 @@ impl TerminalView {
         }
         painter.add(selected);
 
+        let suggested = hint
+            .suggestion
+            .as_deref()
+            .map_or_else(Vec::new, |text| suggested_cells(snapshot, text));
+        let ghost = style::color(theme.color.text.muted);
+        for (column, row, cell) in &suggested {
+            let area = grid.rect(*column, *row, 1);
+            self.glyphs.draw(painter, area, cell, ghost);
+        }
+
         if let Some(cursor) = snapshot.cursor() {
             let row = usize::from(cursor.position.row);
             let column = usize::from(cursor.position.column);
@@ -531,6 +572,8 @@ impl TerminalView {
                         CursorShape::Block => {
                             painter.rect_filled(area, CornerRadius::ZERO, color);
                             let under = cell.background.map_or(background, style::color);
+                            // The cursor lies on the first character of a suggestion.
+                            let cell = suggested.first().map_or(cell, |(.., first)| first);
                             self.glyphs.draw(painter, area, cell, under);
                         }
                         CursorShape::Underline => {
@@ -552,6 +595,33 @@ impl TerminalView {
             scroll_indicator(painter, theme, snapshot, rect);
         }
     }
+}
+
+/// Where the characters of a suggestion go: after the cursor, up to the end of the row
+/// or to what is there already.
+fn suggested_cells(snapshot: &Snapshot, text: &str) -> Vec<(usize, usize, Cell)> {
+    let Some(cursor) = snapshot.cursor() else {
+        return Vec::new();
+    };
+    let row = snapshot.row(cursor.position.row);
+    let free = row
+        .iter()
+        .enumerate()
+        .skip(usize::from(cursor.position.column))
+        .take_while(|(_, cell)| cell.character == ' ' && cell.width == CellWidth::Single);
+    text.chars()
+        // A wide character would need two cells. That is rare in a command.
+        .take_while(|character| *character == ' ' || !character.is_whitespace())
+        .zip(free)
+        .map(|(character, (column, cell))| {
+            let cell = Cell {
+                character,
+                combining: None,
+                ..cell.clone()
+            };
+            (column, usize::from(cursor.position.row), cell)
+        })
+        .collect()
 }
 
 /// The buttons that programs can hear of.

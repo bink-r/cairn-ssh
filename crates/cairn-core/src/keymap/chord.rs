@@ -162,6 +162,12 @@ impl KeyChord {
             )
     }
 
+    /// Whether this key does nothing useful at the end of a line, so that it can mean
+    /// something else while a command is suggested there.
+    pub(super) fn may_take_a_suggestion(&self) -> bool {
+        matches!(self.key, Key::ArrowRight | Key::ArrowDown | Key::Tab)
+    }
+
     /// The chord with its key in the form [`Key::char`] and [`Key::function`]
     /// produce. Keys are public variants, so code can build other forms.
     pub(super) fn normalized(self) -> Result<Self, ChordParseError> {

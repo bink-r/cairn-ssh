@@ -7,6 +7,7 @@ pub use error::SettingsError;
 pub use store::{SaveOutcome, SettingsStore};
 
 use crate::keymap::PresetId;
+use crate::suggest::CommandOptions;
 
 /// Which theme to use.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -53,6 +54,8 @@ pub struct Settings {
     pub theme: ThemeChoice,
     /// Whether anything moves that need not move.
     pub animations: bool,
+    /// What is suggested and remembered at the prompt.
+    pub commands: CommandOptions,
 }
 
 impl Default for Settings {
@@ -61,6 +64,7 @@ impl Default for Settings {
             keymap_preset: None,
             theme: ThemeChoice::default(),
             animations: true,
+            commands: CommandOptions::default(),
         }
     }
 }

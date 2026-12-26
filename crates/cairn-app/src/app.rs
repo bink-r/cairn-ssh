@@ -13,6 +13,7 @@ use cairn_core::session::{HostKeyQuestion, SecretQuestion, SessionManager};
 use cairn_core::settings::ThemeChoice;
 use cairn_core::sftp::{Question, TransferId};
 use cairn_core::ssh::SecretString;
+use cairn_core::suggest::Take;
 use cairn_core::terminal::{
     InputModes, Scroll, encode_key, encode_paste, encode_text, paste_needs_confirmation,
 };
@@ -47,6 +48,8 @@ mod sessions;
 /// Says where the last crash was.
 pub const CRASH_FILE: &str = "crash.txt";
 const KNOWN_HOSTS_FILE: &str = "known_hosts";
+/// Holds the commands of saved hosts, encrypted.
+const COMMANDS_DIR: &str = "commands";
 /// Lines of history a terminal keeps.
 const SCROLLBACK: usize = 10_000;
 /// One step of zooming, and its limits.
@@ -85,6 +88,7 @@ enum Subject {
     Transfer(TabId, TransferId, Arc<Question>),
     Delete(HostId),
     DeletePreset(PresetId),
+    ForgetCommands(saved::Forget),
     /// Removing a trusted server.
     Forget(Box<KnownEntry>),
 }
@@ -112,6 +116,7 @@ impl Subject {
             }
             (Subject::Delete(own), Subject::Delete(other)) => own == other,
             (Subject::DeletePreset(own), Subject::DeletePreset(other)) => own == other,
+            (Subject::ForgetCommands(own), Subject::ForgetCommands(other)) => own == other,
             (Subject::Forget(own), Subject::Forget(other)) => own == other,
             _ => false,
         }
@@ -233,7 +238,9 @@ impl CairnApp {
             secrets,
             Arc::new(move || repaint.request_repaint()),
         )
-        .context("cannot start the session threads")?;
+        .context("cannot start the session threads")?
+        .remember_commands_in(config_dir.join(COMMANDS_DIR));
+        sessions.set_command_options(preferences.commands());
 
         style::install_fonts(ctx);
         let theme = wanted_theme(ctx, preferences.theme(), &dark, &light).clone();
@@ -355,6 +362,7 @@ impl CairnApp {
         });
         of_tab
             .or_else(|| self.saved.delete.clone().map(Subject::Delete))
+            .or_else(|| self.saved.forget.clone().map(Subject::ForgetCommands))
             .or_else(|| self.trusted.pending.clone().map(Subject::Forget))
             .or_else(|| {
                 self.editor
@@ -486,7 +494,13 @@ impl CairnApp {
                         focus,
                         self.preferences.keymap(),
                         platform,
-                        KeyContext { has_selection },
+                        KeyContext {
+                            has_selection,
+                            has_suggestion: focus == Focus::Terminal
+                                && self
+                                    .terminal_host()
+                                    .is_some_and(|host| host.line_hint().suggestion.is_some()),
+                        },
                     );
                     match route {
                         Route::Widgets => kept.push(event),
@@ -656,7 +670,16 @@ impl CairnApp {
             Action::NextTab => self.step_tab(true),
             Action::PreviousTab => self.step_tab(false),
             Action::ShowFiles => self.toggle_files(ctx),
+            Action::TakeSuggestion => self.take_suggestion(ctx, Take::All),
+            Action::TakeSuggestedWord => self.take_suggestion(ctx, Take::Word),
             Action::CommandPalette => self.open_palette(ctx),
+        }
+    }
+
+    fn take_suggestion(&self, ctx: &egui::Context, take: Take) {
+        if let Some(host) = self.terminal_host() {
+            host.take_suggestion(take);
+            ctx.request_repaint();
         }
     }
 
@@ -724,6 +747,7 @@ impl CairnApp {
                     &mut self.tester,
                     &mut self.editor,
                     &mut self.trusted,
+                    self.sessions.commands_problem().as_deref(),
                 );
                 if let Some(request) = request {
                     self.apply(ui.ctx(), request);
@@ -854,6 +878,13 @@ impl CairnApp {
                     ctx.request_repaint();
                 }
             }
+            Subject::ForgetCommands(what) => {
+                let what = what.clone();
+                if self.forget_commands_dialog(ctx, id, &what, opened) {
+                    self.close_dialog(ctx);
+                    ctx.request_repaint();
+                }
+            }
             Subject::DeletePreset(preset) => {
                 let preset = preset.clone();
                 if self.delete_preset_dialog(ctx, id, &preset, opened) {
@@ -975,6 +1006,14 @@ impl CairnApp {
                 let notice = self.preferences.set_animations(animations);
                 self.install_style(ctx);
                 notice
+            }
+            Request::SetCommands(options) => {
+                self.sessions.set_command_options(options);
+                self.preferences.set_commands(options)
+            }
+            Request::ForgetCommands => {
+                self.saved.forget = Some(saved::Forget::All);
+                None
             }
             Request::ChoosePreset(id) => self.preferences.choose(id),
             Request::ReloadPresets => self.preferences.reload(),

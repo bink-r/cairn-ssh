@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\check.ps1
 #
 # -Integration also runs the tests that need Docker: the SSH, known_hosts, saved
-# host, file, and reconnect tests of cairn-core.
+# host, file, reconnect, and command tests of cairn-core.
 # -Keychain also saves, reads, and deletes a test entry in your own keychain.
 
 param([switch]$Integration, [switch]$Keychain)
@@ -60,7 +60,7 @@ try {
 
     if ($Integration) {
         Write-Host '==> cargo test (integration, needs Docker)'
-        cargo test -p cairn-core --test ssh --test known_hosts --test saved_hosts --test files --test reconnect --locked '--' --ignored
+        cargo test -p cairn-core --test ssh --test known_hosts --test saved_hosts --test files --test reconnect --test commands --locked '--' --ignored
         Assert-LastExitCode 'cargo test (integration)'
     }
 

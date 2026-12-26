@@ -43,5 +43,13 @@ Only the newest version gets fixes.
 21. Nothing that was typed, pasted, asked of the files, or chosen for one shell reaches the next one.
 22. What is written down about a crash is the version and the place in the code. The message of a panic is never written
     or, in a release build, printed.
+23. A command is only ever read from the screen, after the prompt of the shell. Keys that were sent without an echo are never
+    shown, suggested, or remembered.
+24. Taking a suggestion types text and nothing else. It never sends Enter or another control character.
+25. Remembered commands are on disk only encrypted, bound to their host, with the key in the keychain. Without a
+    keychain there is no file. Commands of one host are never offered on another.
+26. What begins with a space or seems to hold a secret is not remembered. Forgetting also deletes the file, and
+    forgetting everything also the key.
+27. Commands never appear in errors, logs, or crash data. Names of programs from the server are only compared.
 
 The tests cover most of these. For a new rule, break the code on purpose once, to see that a test notices.

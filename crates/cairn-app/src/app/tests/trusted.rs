@@ -65,7 +65,7 @@ fn every_kind_of_entry_is_listed() {
         line("*.corp.example"),
         line(HASHED),
     );
-    let (harness, file, _dir) = settings(&content, 2000.0);
+    let (harness, file, _dir) = settings(&content, 2800.0);
 
     harness.get_by_label("Trusted servers");
     harness.get_by_label("[web.example.org]:2222,10.0.0.1");
@@ -111,7 +111,7 @@ fn an_unreadable_file_is_reported() {
 #[test]
 fn removal_asks_first_and_changes_the_file_and_the_list() {
     let content = format!("# kept\n{}{}", line("one.example"), line("two.example"));
-    let (mut harness, file, _dir) = settings(&content, 2000.0);
+    let (mut harness, file, _dir) = settings(&content, 2800.0);
 
     click(&mut harness, "Remove one.example");
     harness.get_by_label("Remove one.example?");
@@ -130,7 +130,7 @@ fn removal_asks_first_and_changes_the_file_and_the_list() {
 #[test]
 fn a_revoked_key_and_a_hidden_name_have_their_own_words() {
     let content = format!("@revoked {}{}", line("bad.example"), line(HASHED));
-    let (mut harness, file, _dir) = settings(&content, 2000.0);
+    let (mut harness, file, _dir) = settings(&content, 2800.0);
 
     click(&mut harness, "Remove bad.example");
     harness.get_by_label(REVOKED);
@@ -150,7 +150,7 @@ fn a_revoked_key_and_a_hidden_name_have_their_own_words() {
 #[test]
 fn cancel_and_escape_change_nothing() {
     let content = line("one.example");
-    let (mut harness, file, _dir) = settings(&content, 2000.0);
+    let (mut harness, file, _dir) = settings(&content, 2800.0);
 
     click(&mut harness, "Remove one.example");
     dialog_button(&harness, "Cancel").click();
@@ -168,7 +168,7 @@ fn cancel_and_escape_change_nothing() {
 #[test]
 fn the_dialog_starts_on_cancel_and_runs_no_action() {
     let content = line("one.example");
-    let (mut harness, file, _dir) = settings(&content, 2000.0);
+    let (mut harness, file, _dir) = settings(&content, 2800.0);
     click(&mut harness, "Remove one.example");
 
     assert!(dialog_button(&harness, "Cancel").is_focused());
@@ -183,7 +183,7 @@ fn the_dialog_starts_on_cancel_and_runs_no_action() {
 
 #[test]
 fn a_list_that_changed_is_read_again() {
-    let (mut harness, file, _dir) = settings(&line("one.example"), 2000.0);
+    let (mut harness, file, _dir) = settings(&line("one.example"), 2800.0);
     click(&mut harness, "Remove one.example");
     let changed = format!("{}{}", line("new.example"), line("one.example"));
     fs::write(&file, &changed).unwrap();
@@ -198,7 +198,7 @@ fn a_list_that_changed_is_read_again() {
 
 #[test]
 fn the_list_is_read_when_the_screen_opens_and_on_reload() {
-    let (mut harness, file, _dir) = settings(&line("one.example"), 2000.0);
+    let (mut harness, file, _dir) = settings(&line("one.example"), 2800.0);
 
     fs::write(&file, line("two.example")).unwrap();
     harness.run();

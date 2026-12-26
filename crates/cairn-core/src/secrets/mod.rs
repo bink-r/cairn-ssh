@@ -70,6 +70,15 @@ impl SecretId {
         Self::new(profile, kind)
     }
 
+    /// The key of the files with remembered commands. It belongs to no host, and
+    /// nobody is ever asked for it, so its kind does not matter.
+    pub(crate) fn of_commands() -> Self {
+        Self {
+            kind: SecretKind::Password,
+            name: "commands/key".to_owned(),
+        }
+    }
+
     /// The secrets that `old` may have and that `new` does not use, or all of
     /// them if the host is gone. They should be deleted.
     pub fn orphaned(old: &HostProfile, new: Option<&HostProfile>) -> Vec<Self> {

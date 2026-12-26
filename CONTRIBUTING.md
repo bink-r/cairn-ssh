@@ -36,6 +36,7 @@ The scripts also work in `pwsh` on Linux and macOS. The packages that Linux need
 | `crates/cairn-app` | The egui user interface |
 | `assets/theme` | Design tokens: colors, type sizes, spacing, radii, motion |
 | `assets/keymaps` | The built-in keybinding presets |
+| `assets/commands` | The common commands that are suggested from the start |
 | `assets/fonts` | Bundled fonts and their licenses |
 | `docs` | The guide and the pictures |
 | `packaging`, `scripts` | Making, trying, and checking packages |
