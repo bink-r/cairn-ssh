@@ -43,7 +43,7 @@ keys = ["Shift+Cmd+N"]
 
 [[bindings]]
 action = "show-files"
-keys = ["Cmd+Shift+E"]
+keys = ["Cmd+Shift+F"]
 
 [[bindings]]
 action = "take-suggestion"

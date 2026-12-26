@@ -94,7 +94,7 @@ fn it_has_no_files_and_closes() {
     assert!(has_button(&harness, "Close"));
     assert!(!has_button(&harness, "Disconnect"));
     assert!(!has_button(&harness, "Files"));
-    type_key(&mut harness, CTRL | Modifiers::SHIFT, Key::E, "");
+    type_key(&mut harness, CTRL | Modifiers::SHIFT, Key::F, "");
     harness.run();
     assert!(!harness.state().shown_tab().unwrap().files.open);
     assert_eq!(fake.take_sent(), b"");

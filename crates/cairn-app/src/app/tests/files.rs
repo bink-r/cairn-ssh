@@ -116,7 +116,7 @@ fn connected(size: [f32; 2]) -> Setup {
 /// The same with the files open and `folder` shown.
 fn files(folder: Arc<Folder>) -> Setup {
     let mut setup = connected(LARGE);
-    press(&mut setup.harness, CTRL_SHIFT, Key::E);
+    press(&mut setup.harness, CTRL_SHIFT, Key::F);
     setup.show(open_view(folder));
     assert_eq!(setup.calls(), [Call::Open]);
     setup
@@ -255,9 +255,9 @@ fn the_button_the_key_and_the_palette_open_and_close_the_panel() {
     assert!(!setup.has_button("Upload"));
 
     // The key. The files are open already.
-    setup.held(CTRL_SHIFT, Key::E);
+    setup.held(CTRL_SHIFT, Key::F);
     assert!(setup.is_open() && setup.list_focused());
-    setup.held(CTRL_SHIFT, Key::E);
+    setup.held(CTRL_SHIFT, Key::F);
     assert!(!setup.is_open() && terminal_focused(&setup.harness));
     assert_eq!(setup.calls(), []);
 
@@ -285,7 +285,7 @@ fn the_panel_only_opens_for_a_connected_shell() {
     setup.fake.set_phase(Phase::Over("The shell ended.".into()));
     setup.settle();
     assert!(!setup.has_button("Files"));
-    setup.held(CTRL_SHIFT, Key::E);
+    setup.held(CTRL_SHIFT, Key::F);
     assert!(!setup.is_open());
     assert_eq!(setup.calls(), []);
 }
@@ -333,7 +333,7 @@ fn keys_and_text_in_the_panel_do_not_reach_the_shell() {
     setup.click("Files");
     assert!(terminal_focused(&setup.harness));
     let events = &mut setup.harness.input_mut().events;
-    events.push(key_event(CTRL_SHIFT, Key::E, true));
+    events.push(key_event(CTRL_SHIFT, Key::F, true));
     events.push(Event::Text("y".into()));
     setup.settle();
     assert_eq!(setup.fake.take_sent(), b"");
@@ -778,7 +778,7 @@ fn a_choice_for_files_that_are_gone_is_dropped() {
     assert_eq!(fake.files.take_calls(), []);
 
     setup.fake = fake;
-    press(&mut setup.harness, CTRL_SHIFT, Key::E);
+    press(&mut setup.harness, CTRL_SHIFT, Key::F);
     setup.settle();
     assert!(setup.is_open());
     setup.click("Upload");
@@ -842,7 +842,7 @@ fn dropped_files_are_uploaded_only_into_a_visible_folder() {
     setup.held(CTRL, Key::Comma);
     drop_file(&mut setup);
     setup.held(CTRL, Key::Tab);
-    setup.held(CTRL_SHIFT, Key::E);
+    setup.held(CTRL_SHIFT, Key::F);
     assert!(!setup.is_open());
     assert!(!setup.has("Drop to upload here"));
     drop_file(&mut setup);
@@ -1261,7 +1261,7 @@ fn after_the_shell_only_the_transfers_are_left() {
 fn the_terminal_is_never_covered_and_nothing_is_too_wide() {
     for size in [WINDOW, LARGE] {
         let mut setup = connected(size);
-        setup.held(CTRL_SHIFT, Key::E);
+        setup.held(CTRL_SHIFT, Key::F);
         let long = "a very long name ".repeat(20);
         let mut view = open_view(folder("/home/me", vec![file(&long), file("b")]));
         view.problem = Some(Arc::new(SftpError::NotFound {
@@ -1347,7 +1347,7 @@ fn a_hundred_thousand_entries_lay_out_only_the_rows_in_view() {
 fn frame_time_with_10000_entries() {
     for size in [WINDOW, LARGE] {
         let mut setup = connected(size);
-        setup.held(CTRL_SHIFT, Key::E);
+        setup.held(CTRL_SHIFT, Key::F);
         setup.show(open_view(many(10_000)));
         setup.held(CTRL, Key::A);
         let mut times: Vec<Duration> = (0..300)
