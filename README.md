@@ -19,8 +19,8 @@
 <p align="center"><a href="#the-film">Watch the film with sound</a></p>
 
 > [!NOTE]
-> Cairn is new, and so far it has only been used by hand on Windows 11. The tests also pass on Linux and macOS, but
-> nobody has worked with it there yet. Reports are welcome.
+> Cairn is new, and so far it has only been used by hand on Windows 11 and CachyOS. The tests also pass on other Linux
+> systems and macOS, but nobody has worked with it there yet. Reports are welcome.
 
 ## Quiet by design
 
