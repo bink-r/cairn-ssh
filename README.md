@@ -16,6 +16,8 @@
   </picture>
 </p>
 
+<p align="center"><a href="#the-film">Watch the film with sound</a></p>
+
 > [!NOTE]
 > Cairn is new, and so far it has only been used by hand on Windows 11. The tests also pass on Linux and macOS, but
 > nobody has worked with it there yet. Reports are welcome.
@@ -29,6 +31,12 @@
 
 <sub>Measured with version 0.1.0 on a Windows 11 desktop: the median of 20 starts was 364 ms, and the open window without
 connections used no measurable processor time in 15 seconds. Other computers give other numbers.</sub>
+
+## The film
+
+One minute, with sound. It starts loud, on purpose.
+
+https://github.com/user-attachments/assets/092860f3-28b8-49dd-93c2-a989b689458d
 
 ## What it does
 
