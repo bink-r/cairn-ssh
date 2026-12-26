@@ -1,0 +1,4 @@
+# Clippy uses only the clippy.toml nearest to a crate and does not merge files.
+# Crates with their own file must repeat these settings.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

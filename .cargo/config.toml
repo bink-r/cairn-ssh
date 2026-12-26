@@ -1,0 +1,4 @@
+# Builds the C runtime into the program. Otherwise Cairn needs VCRUNTIME140.dll, which
+# a clean Windows does not have, and then Windows refuses to start it.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

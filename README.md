@@ -1,0 +1,97 @@
+<p align="center">
+  <img src="assets/logo/icon-128.png" width="96" alt="">
+</p>
+
+<h1 align="center">Cairn</h1>
+
+<p align="center">
+  An SSH client for Windows, macOS, and Linux, with tabs, saved hosts, and a file panel.<br>
+  Native, in Rust. No browser inside.
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.png">
+    <img src="docs/images/terminal-light.png" width="860" alt="A terminal on a server, with the files of that server below it">
+  </picture>
+</p>
+
+> [!NOTE]
+> Cairn is new, and so far it has only been used by hand on Windows 11. The tests also pass on Linux and macOS, but
+> nobody has worked with it there yet. Reports are welcome.
+
+## What it does
+
+- **Saved hosts.** Click a server to open it. If you save a password, it goes to the keychain of your system,
+  never to a file.
+- **Tabs.** Every connection has its own tab, and a mark shows when one needs you or has new output.
+- **Files.** See the files on the server below the terminal. Drop files on it to upload them, and copy whole folders.
+- **Command palette.** Ctrl+K finds a host, an open tab, or an action.
+- **Connecting again.** If the connection to a saved host is lost, Cairn tries again for about ten minutes, and the
+  text stays.
+- **Your keys.** Four sets of keybindings, and an editor to make your own.
+- **Light and dark**, or the same as your system.
+
+<p align="center">
+  <img src="docs/images/hosts.png" width="425" alt="Saved hosts as cards">
+  <img src="docs/images/palette.png" width="425" alt="The command palette with hosts, tabs, and actions">
+</p>
+
+## Install
+
+Download a package from [Releases](https://github.com/bink-r/cairn-ssh/releases).
+
+| System | File | How |
+| --- | --- | --- |
+| Windows 10 and 11 | `-windows-x64-setup.exe` | Start it. No administrator rights are needed |
+| Windows, without installing | `-windows-x64.zip` | Unpack it and start `cairn.exe` |
+| macOS 11 and newer | `-macos-universal.dmg` | Open it and drag Cairn to Applications |
+| Ubuntu 22.04, Debian 12, and newer | `-linux-x64.deb` | `sudo apt install ./cairn-*.deb` |
+| Other Linux systems, glibc 2.35 or newer | `-linux-x64.tar.gz` | Unpack it and start `bin/cairn` |
+
+The packages are not signed, so the system does not know who made them and warns at the first start.
+First check that the file is the one from the release. On Windows, compare this with the line in
+`SHA256SUMS.txt`:
+
+```powershell
+Get-FileHash .\cairn-0.1.0-windows-x64-setup.exe
+```
+
+On macOS use `shasum -a 256 <file>`, and on Linux `sha256sum <file>`. If they are the same:
+
+- **Windows** says "Windows protected your PC". Choose "More info" and then "Run anyway".
+- **macOS** says that it cannot check Cairn. Close the message, open System Settings, "Privacy & Security",
+  and choose "Open Anyway" next to Cairn.
+
+If they are not the same, do not start the file.
+
+## Security
+
+<p align="center">
+  <img src="docs/images/host-key.png" width="640" alt="Cairn asks whether the fingerprint of a new server is right">
+</p>
+
+- Cairn never accepts a host key by itself. A changed key gives a warning with both fingerprints.
+- Nothing about you is sent before you accept the key of the server.
+- Programs on the server cannot read or change your clipboard.
+- SHA-1 signatures, and the ciphers CBC and 3DES, are not supported.
+- There is no telemetry. Cairn only connects to the servers that you choose.
+
+The code has had no independent security review. Found a problem? See [SECURITY.md](SECURITY.md).
+
+## Not there yet
+
+SSH agent, jump hosts, port forwarding, host certificates, signed packages, and automatic updates.
+
+## More
+
+- [Using Cairn](docs/guide.md): tabs, files, passwords, host keys, settings, and your own keybindings
+- [Contributing](CONTRIBUTING.md): building, testing, and making packages
+
+The name comes from the stacks of stones that mark a path. Cairn has nothing to do with other projects of that name.
+
+## License
+
+Cairn is available under the [MIT license](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), whichever you
+choose. The fonts have [their own license](assets/fonts/README.md). Every package holds the license texts of all
+libraries.

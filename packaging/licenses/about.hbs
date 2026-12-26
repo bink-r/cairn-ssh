@@ -1,0 +1,20 @@
+LIBRARIES IN CAIRN
+
+Cairn contains the libraries below. Where a library offers a choice of licenses, this is
+the one that Cairn uses it under. The source code of every library is at the address behind
+its name and, under its name and version, at https://crates.io.
+
+The licenses of Cairn itself, the fonts, and the Rust standard library are in the other
+files here.
+{{#each licenses}}
+
+================================================================================
+{{{name}}} ({{id}})
+
+{{#each used_by}}
+  {{{crate.name}}} {{{crate.version}}}  {{#if crate.repository}}{{{crate.repository}}}{{else}}https://crates.io/crates/{{{crate.name}}}{{/if}}
+{{/each}}
+--------------------------------------------------------------------------------
+
+{{{text}}}
+{{/each}}

@@ -1,0 +1,40 @@
+[package]
+name = "cairn-app"
+description = "Desktop user interface for the Cairn SSH client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cairn"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+cairn-core.workspace = true
+directories.workspace = true
+eframe.workspace = true
+jiff.workspace = true
+rfd.workspace = true
+
+# Not used directly. eframe turns on winit's window decorations for Wayland only
+# through its default features, which also select the wgpu renderer.
+[target.'cfg(target_os = "linux")'.dependencies]
+winit.workspace = true
+
+# Turns off the default menu.
+[target.'cfg(target_os = "macos")'.dependencies]
+winit.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true
+
+[dev-dependencies]
+egui_kittest = { workspace = true, features = ["eframe"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

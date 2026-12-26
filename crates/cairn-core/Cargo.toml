@@ -1,0 +1,48 @@
+[package]
+name = "cairn-core"
+description = "UI-independent logic for the Cairn SSH client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# The keychain of the operating system. Without it, core has no code for a
+# specific system, and the front end supplies its own secret store.
+keychain = [
+    "dep:apple-native-keyring-store",
+    "dep:keyring-core",
+    "dep:windows-native-keyring-store",
+    "dep:zbus-secret-service-keyring-store",
+]
+
+[dependencies]
+alacritty_terminal.workspace = true
+keyring-core = { workspace = true, optional = true }
+ring.workspace = true
+russh.workspace = true
+russh-sftp.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+toml.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
+testcontainers.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

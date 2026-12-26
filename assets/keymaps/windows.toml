@@ -1,0 +1,55 @@
+schema = 1
+label = "Windows"
+
+[[bindings]]
+action = "copy"
+keys = ["Ctrl+C"]
+when = "selection"
+
+[[bindings]]
+action = "copy"
+keys = ["Ctrl+Shift+C"]
+
+[[bindings]]
+action = "paste"
+keys = ["Ctrl+V", "Ctrl+Shift+V"]
+
+[[bindings]]
+action = "zoom-in"
+keys = ["Ctrl+=", "Ctrl+Plus", "Ctrl+Shift+Plus"]
+
+[[bindings]]
+action = "zoom-out"
+keys = ["Ctrl+-"]
+
+[[bindings]]
+action = "zoom-reset"
+keys = ["Ctrl+0"]
+
+[[bindings]]
+action = "new-tab"
+keys = ["Ctrl+Shift+T"]
+
+[[bindings]]
+action = "close-tab"
+keys = ["Ctrl+Shift+W"]
+
+[[bindings]]
+action = "next-tab"
+keys = ["Ctrl+Tab"]
+
+[[bindings]]
+action = "previous-tab"
+keys = ["Ctrl+Shift+Tab"]
+
+[[bindings]]
+action = "show-files"
+keys = ["Ctrl+Shift+E"]
+
+[[bindings]]
+action = "command-palette"
+keys = ["Ctrl+K"]
+
+[[bindings]]
+action = "open-settings"
+keys = ["Ctrl+,"]

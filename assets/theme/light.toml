@@ -1,0 +1,108 @@
+# Cairn light theme. See dark.toml for the units.
+schema = 1
+name = "Cairn Light"
+mode = "light"
+
+[color.surface]
+base = "#E0DDDA"
+panel = "#EDEBE8"
+raised = "#F1EFED"
+overlay = "#FBFAF9"
+
+[color.text]
+primary = "#24211E"
+secondary = "#4D4843"
+muted = "#56514B"
+on_accent = "#0F1A24"
+
+# The blue of the logo is too light for text and lines here, so `text` is a
+# darker one.
+[color.accent]
+base = "#90B4D4"
+hover = "#A9C6E0"
+pressed = "#7BA1C4"
+subtle = "#90B4D466"
+text = "#2A567E"
+
+[color.status]
+danger = "#A8231B"
+warning = "#6F4A00"
+success = "#1A5D2D"
+info = "#51439A"
+
+[color.border]
+subtle = "#D0CCC8"
+soft = "#CFCAC5"
+control = "#76706A"
+focus = "#2A567E"
+
+[color.terminal]
+background = "#F6F5F3"
+foreground = "#24211E"
+cursor = "#2A567E"
+selection = "#90B4D466"
+
+[color.terminal.normal]
+black = "#24211E"
+red = "#B3261E"
+green = "#1E6B34"
+yellow = "#7A5200"
+blue = "#1F5FA8"
+magenta = "#8A3A96"
+cyan = "#0F6A75"
+white = "#645F59"
+
+[color.terminal.bright]
+black = "#6B665F"
+red = "#C2372E"
+green = "#297A40"
+yellow = "#875B00"
+blue = "#2B6CB8"
+magenta = "#9A49A6"
+cyan = "#17747F"
+white = "#443F3A"
+
+[typography]
+caption = 12.0
+body = 14.0
+heading = 17.0
+title = 24.0
+terminal = 14.0
+terminal_line_height = 1.25
+
+[spacing]
+xs = 4.0
+s = 8.0
+m = 12.0
+l = 20.0
+xl = 32.0
+
+[radius]
+s = 8.0
+m = 14.0
+l = 18.0
+
+[size]
+control_height = 32.0
+sidebar_width = 208.0
+content_max_width = 720.0
+border = 1.0
+focus_ring = 2.0
+
+[motion]
+fast_ms = 200
+normal_ms = 200
+
+# Depth comes only from soft shadows below flat areas: `offset` and `blur` for buttons
+# and cards, the `high_` ones for dialogs and menus.
+[depth]
+shadow = "#2B25202E"
+offset = 3.0
+blur = 14.0
+high_offset = 16.0
+high_blur = 56.0
+
+# The light that follows the pointer.
+[spotlight]
+color = "#90B4D400"
+radius = 220.0

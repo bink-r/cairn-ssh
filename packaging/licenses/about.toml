@@ -1,0 +1,26 @@
+# For cargo-about, which collects the license texts of all libraries in Cairn. The
+# licenses are the same as in deny.toml.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "MPL-2.0",
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+]
+# Not in the program that people get.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# Cairn itself is not a library; its licenses are added by scripts/licenses.ps1.
+private = { ignore = true }

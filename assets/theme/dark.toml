@@ -1,0 +1,113 @@
+# Cairn dark theme. Colors are "#RRGGBB" or "#RRGGBBAA"; lengths are logical
+# pixels; durations are milliseconds.
+schema = 1
+name = "Cairn Dark"
+mode = "dark"
+
+# The window is one calm area, `base`. What lies on it is lighter: `raised` for cards
+# and buttons, `panel` for the sidebar, which lies over the rest, `overlay` for dialogs and menus.
+[color.surface]
+base = "#14130F"
+panel = "#282620"
+raised = "#24221D"
+overlay = "#2F2D26"
+
+[color.text]
+primary = "#ECE8DD"
+secondary = "#B5AFA0"
+muted = "#A09A8A"
+on_accent = "#0F1A24"
+
+# The blue of the logo. Reserved for focus and the active state. `base`, `hover`,
+# and `pressed` fill areas; `text` is for text, lines, and small marks.
+[color.accent]
+base = "#90B4D4"
+hover = "#A9C6E0"
+pressed = "#7BA1C4"
+subtle = "#90B4D42B"
+text = "#90B4D4"
+
+[color.status]
+danger = "#EE8268"
+warning = "#E3B054"
+success = "#86C28B"
+info = "#B9B0E8"
+
+# `soft` goes around buttons and fields, which are also known by their fill and text.
+# `control` is for what is known only by its outline, such as a check box.
+[color.border]
+subtle = "#35322A"
+soft = "#38352D"
+control = "#7E7868"
+focus = "#90B4D4"
+
+[color.terminal]
+background = "#1C1B17"
+foreground = "#ECE8DD"
+cursor = "#90B4D4"
+selection = "#90B4D44D"
+
+[color.terminal.normal]
+black = "#3A372F"
+red = "#E0705A"
+green = "#86B36B"
+yellow = "#D9A94A"
+blue = "#6FA3C7"
+magenta = "#B98BC0"
+cyan = "#6DB5A8"
+white = "#CFC9BA"
+
+[color.terminal.bright]
+black = "#8A8474"
+red = "#F29079"
+green = "#A5CF88"
+yellow = "#EFC66E"
+blue = "#93C0DE"
+magenta = "#D0A8D6"
+cyan = "#90D0C4"
+white = "#F4F0E6"
+
+[typography]
+caption = 12.0
+body = 14.0
+heading = 17.0
+title = 24.0
+terminal = 14.0
+terminal_line_height = 1.25
+
+[spacing]
+xs = 4.0
+s = 8.0
+m = 12.0
+l = 20.0
+xl = 32.0
+
+[radius]
+s = 8.0
+m = 14.0
+l = 18.0
+
+[size]
+control_height = 32.0
+sidebar_width = 208.0
+content_max_width = 720.0
+border = 1.0
+focus_ring = 2.0
+
+[motion]
+fast_ms = 200
+normal_ms = 200
+
+# Depth comes only from soft shadows below flat areas: `offset` and `blur` for buttons
+# and cards, the `high_` ones for dialogs and menus.
+[depth]
+shadow = "#00000073"
+offset = 3.0
+blur = 14.0
+high_offset = 16.0
+high_blur = 56.0
+
+# The light that follows the pointer.
+[spotlight]
+color = "#90B4D412"
+radius = 220.0

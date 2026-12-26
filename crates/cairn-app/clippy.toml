@@ -1,0 +1,17 @@
+# Clippy uses only the clippy.toml nearest to a crate and does not merge files,
+# so the first two settings repeat the ones at the repository root.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+disallowed-methods = [
+    { path = "eframe::egui::Color32::from_additive_luminance", reason = "colors come from theme tokens; convert them in style.rs" },
+    { path = "eframe::egui::Color32::from_black_alpha", reason = "colors come from theme tokens; convert them in style.rs" },
+    { path = "eframe::egui::Color32::from_gray", reason = "colors come from theme tokens; convert them in style.rs" },
+    { path = "eframe::egui::Color32::from_hex", reason = "colors come from theme tokens; convert them in style.rs" },
+    { path = "eframe::egui::Color32::from_rgb", reason = "colors come from theme tokens; convert them in style.rs" },
+    { path = "eframe::egui::Color32::from_rgb_additive", reason = "colors come from theme tokens; convert them in style.rs" },
+    { path = "eframe::egui::Color32::from_rgba_premultiplied", reason = "colors come from theme tokens; convert them in style.rs" },
+    { path = "eframe::egui::Color32::from_rgba_unmultiplied", reason = "colors come from theme tokens; convert them in style.rs" },
+    { path = "eframe::egui::Color32::from_rgba_unmultiplied_const", reason = "colors come from theme tokens; convert them in style.rs" },
+    { path = "eframe::egui::Color32::from_white_alpha", reason = "colors come from theme tokens; convert them in style.rs" },
+]

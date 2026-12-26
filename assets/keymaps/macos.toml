@@ -1,0 +1,50 @@
+schema = 1
+label = "macOS"
+
+[[bindings]]
+action = "copy"
+keys = ["Cmd+C"]
+
+[[bindings]]
+action = "paste"
+keys = ["Cmd+V"]
+
+[[bindings]]
+action = "zoom-in"
+keys = ["Cmd+=", "Cmd+Plus", "Shift+Cmd+Plus"]
+
+[[bindings]]
+action = "zoom-out"
+keys = ["Cmd+-"]
+
+[[bindings]]
+action = "zoom-reset"
+keys = ["Cmd+0"]
+
+[[bindings]]
+action = "new-tab"
+keys = ["Cmd+T"]
+
+[[bindings]]
+action = "close-tab"
+keys = ["Cmd+W"]
+
+[[bindings]]
+action = "next-tab"
+keys = ["Ctrl+Tab"]
+
+[[bindings]]
+action = "previous-tab"
+keys = ["Ctrl+Shift+Tab"]
+
+[[bindings]]
+action = "show-files"
+keys = ["Cmd+Shift+E"]
+
+[[bindings]]
+action = "command-palette"
+keys = ["Cmd+K"]
+
+[[bindings]]
+action = "open-settings"
+keys = ["Cmd+,"]

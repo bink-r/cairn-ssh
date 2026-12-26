@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Cairn
+GenericName=SSH client
+Comment=Connect to servers over SSH and copy files
+Exec=cairn
+Icon=cairn
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=ssh;sftp;terminal;server;remote;
+StartupNotify=true
+StartupWMClass=cairn
