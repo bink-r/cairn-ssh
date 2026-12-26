@@ -4,6 +4,8 @@
 //! window has something for it. Only this module knows how the operating system does
 //! it, and the feature `local-shell` leaves it out.
 
+#[cfg(unix)]
+mod drain;
 mod error;
 mod process;
 

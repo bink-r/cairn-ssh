@@ -182,6 +182,9 @@ struct Process {
     /// Every program has let go of the terminal, so there is nothing to listen to.
     is_released: bool,
     buffer: Vec<u8>,
+    /// Reads while `pty` is dropped, so it has to come after it.
+    #[cfg(unix)]
+    drain: Option<super::drain::Drain>,
 }
 
 impl Process {
@@ -197,6 +200,8 @@ impl Process {
             waiting: Vec::new(),
             is_released: false,
             buffer: vec![0; READ_BYTES],
+            #[cfg(unix)]
+            drain: None,
         };
         // SAFETY: the files that are registered here belong to `pty` and are closed only
         // when it is dropped. `Drop` of `Process` takes them out of the poller before
@@ -341,8 +346,14 @@ impl Drop for Process {
     fn drop(&mut self) {
         // Fails only if it was never registered.
         let _ = self.pty.deregister(&self.poller);
+        #[cfg(unix)]
+        {
+            // Fails only if the system has no thread or file left.
+            self.drain = super::drain::Drain::start(self.pty.file()).ok();
+        }
         // Older versions of Windows wait until all output is read before they close
         // the terminal.
+        #[cfg(windows)]
         for _ in 0..READS_PER_TURN {
             if !matches!(self.pty.reader().read(&mut self.buffer), Ok(1..)) {
                 break;

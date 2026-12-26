@@ -120,7 +120,16 @@ async fn a_program_that_ends_at_once_still_shows_its_output() {
 
 #[tokio::test]
 async fn a_long_input_arrives_complete_and_in_order() {
-    let (control, mut output) = start(plain(), size()).await.unwrap();
+    // Not an interactive shell: it changes the mode of the terminal for every command, and
+    // macOS then drops what does not fit.
+    let shell = if cfg!(windows) {
+        plain()
+    } else {
+        let script =
+            "while read -r line; do case $line in exit*) exit 7;; esac; echo \"$line\"; done";
+        LocalShell::running("/bin/sh", &["-c", script])
+    };
+    let (control, mut output) = start(shell, size()).await.unwrap();
     // Many short lines, because a terminal limits the length of one.
     let count = 400;
     let input: String = (0..count)
@@ -161,6 +170,21 @@ async fn dropping_it_ends_the_shell_also_during_a_flood() {
         let is_over = async { while !matches!(output.read().await, ShellOutput::Lost) {} };
         timeout(LIMIT, is_over).await.expect("it goes on");
     }
+}
+
+/// On macOS every program waits at its end until its output is read. Here one that
+/// has much to say when the terminal closes does the same.
+#[cfg(unix)]
+#[tokio::test]
+async fn dropping_it_does_not_wait_for_a_shell_that_waits_for_it() {
+    let script = "trap 'i=0; while [ $i -lt 20000 ]; do echo last-words; i=$((i+1)); done; exit' HUP; \
+                  echo ready; while :; do sleep 0.05; done";
+    let shell = LocalShell::running("/bin/sh", &["-c", script]);
+    let (control, mut output) = start(shell, size()).await.unwrap();
+    read_until(&mut output, |text| text.contains("ready")).await;
+    drop(control);
+    let is_over = async { while !matches!(output.read().await, ShellOutput::Lost) {} };
+    timeout(LIMIT, is_over).await.expect("it goes on");
 }
 
 #[tokio::test]
