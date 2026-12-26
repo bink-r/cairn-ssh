@@ -21,7 +21,7 @@ presets; Settings shows those of the preset you use.
 | Ctrl+Shift+T | New tab: choose a host |
 | Ctrl+Shift+W | Close the tab, which ends its session |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next and previous tab |
-| Ctrl+Shift+L | Open a terminal on your own computer |
+| Ctrl+Shift+N | Open a terminal on your own computer |
 | Ctrl+Shift+E | Show or hide the files on the server |
 | Ctrl+K | Command palette: find an action, a tab, or a host |
 | Right or End, Alt+Right | Take a suggested command, or one word of it |

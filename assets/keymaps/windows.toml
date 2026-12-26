@@ -44,7 +44,7 @@ keys = ["Ctrl+Shift+Tab"]
 
 [[bindings]]
 action = "local-terminal"
-keys = ["Ctrl+Shift+L"]
+keys = ["Ctrl+Shift+N"]
 
 [[bindings]]
 action = "show-files"

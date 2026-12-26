@@ -76,7 +76,7 @@ fn holding_the_keys_opens_one() {
         let mut harness = start(dir.path(), platform);
         for repeat in [false, true, true] {
             harness.input_mut().events.push(Event::Key {
-                key: Key::L,
+                key: Key::N,
                 physical_key: None,
                 pressed: true,
                 repeat,
