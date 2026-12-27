@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
 use tokio::task::{spawn_blocking, yield_now};
-use tokio::time::{Instant, sleep, sleep_until, timeout};
+use tokio::time::{Instant, sleep, sleep_until};
 
 use super::attempts::Attempts;
 use super::login::Prepared;
@@ -16,7 +16,7 @@ use crate::known_hosts::{Check, KnownHosts};
 use crate::secrets::Vault;
 use crate::sftp;
 use crate::ssh::{
-    ConnectError, ConnectRequest, Connection, Credentials, HostKey, Shell, ShellOutput,
+    Answer, ConnectError, ConnectRequest, Connection, Credentials, HostKey, Shell, ShellOutput,
     ShellReader, ShellWriter,
 };
 use crate::suggest::{PROBE, Programs};
@@ -35,6 +35,11 @@ const GOOD_AFTER: Duration = Duration::from_secs(30);
 
 /// How long the shell may be held up by the question which programs there are.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// How long the server gets to end that question if there was no answer in time, and
+/// how often to try the shell meanwhile.
+const PROBE_END: Duration = Duration::from_secs(5);
+const SHELL_RETRY: Duration = Duration::from_millis(200);
 
 /// The most that is read as the answer to it.
 const PROBE_LIMIT: usize = 1024 * 1024;
@@ -293,16 +298,19 @@ async fn start(
     let options = shared.commands.options();
     let mut programs = Programs::default();
     let mut is_known = false;
+    // How long the server may refuse a shell because it still ends the question.
+    let mut patience = Duration::ZERO;
     if options.need_programs() {
         // A server that does not answer is as good as any other, only without help.
-        let answer = timeout(PROBE_TIMEOUT, connection.ask(PROBE, PROBE_LIMIT)).await;
-        if let Some(found) = answer
-            .ok()
-            .flatten()
-            .and_then(|text| Programs::parse(&text))
-        {
-            programs = found;
-            is_known = true;
+        match connection.ask(PROBE, PROBE_LIMIT, PROBE_TIMEOUT).await {
+            Answer::Complete(text) => {
+                if let Some(found) = Programs::parse(&text) {
+                    programs = found;
+                    is_known = true;
+                }
+            }
+            Answer::Nothing => {}
+            Answer::Late => patience = PROBE_END,
         }
     }
     let names = is_known.then_some(programs.names);
@@ -318,7 +326,15 @@ async fn start(
             Err(error) => return Err(error),
         }
     }
-    let shell = connection.start_shell(size, None).await?;
+    let end = Instant::now() + patience;
+    let shell = loop {
+        match connection.start_shell(size, None).await {
+            Err(ConnectError::ShellRefused) if Instant::now() < end => {
+                sleep(SHELL_RETRY).await;
+            }
+            started => break started?,
+        }
+    };
     Ok((connection, shell, programs.is_fish))
 }
 

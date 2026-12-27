@@ -1,7 +1,10 @@
 //! The interactive shell on the server.
 
+use std::time::Duration;
+
 use russh::client::Msg;
-use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelStream, ChannelWriteHalf, Pty};
+use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelStream, ChannelWriteHalf, Pty, Sig};
+use tokio::time::{Instant, timeout_at};
 
 use super::{ConnectError, Connection};
 use crate::sftp::SftpError;
@@ -52,7 +55,11 @@ impl Connection {
         size: TerminalSize,
         program: Option<&str>,
     ) -> Result<Shell, ConnectError> {
-        let mut channel = self.handle.channel_open_session().await?;
+        let mut channel = match self.handle.channel_open_session().await {
+            // It does not want another channel.
+            Err(russh::Error::ChannelOpenFailure(_)) => return Err(ConnectError::ShellRefused),
+            opened => opened?,
+        };
         let mut early = Vec::new();
         channel
             .request_pty(
@@ -87,26 +94,26 @@ impl Connection {
 }
 
 impl Connection {
-    /// Runs a command next to the shell and returns what it prints, but no more than
-    /// `limit` bytes. `None` if the server does not allow it. Errors that the command
-    /// prints are left out.
-    pub(crate) async fn ask(&self, command: &str, limit: usize) -> Option<Vec<u8>> {
-        let mut channel = self.handle.channel_open_session().await.ok()?;
-        channel.exec(true, command).await.ok()?;
-        let mut answer = Vec::new();
-        confirm(&mut channel, &mut answer).await.ok()?;
-        loop {
-            match channel.wait().await {
-                Some(ChannelMsg::Data { data }) => answer.extend_from_slice(&data),
-                Some(ChannelMsg::Close) | None => return Some(answer),
-                Some(_) => {}
-            }
-            if answer.len() > limit {
-                // Dropping the channel would leave it open on the server.
-                let _ = channel.close().await;
-                return None;
-            }
+    /// Runs a command before the shell and returns what it prints, but no more than
+    /// `limit` bytes. Errors that the command prints are left out.
+    pub(crate) async fn ask(&self, command: &str, limit: usize, time: Duration) -> Answer {
+        let end = Instant::now() + time;
+        let opened = timeout_at(end, self.handle.channel_open_session()).await;
+        let Ok(Ok(mut channel)) = opened else {
+            return Answer::Nothing;
+        };
+        let (answer, is_over) = match timeout_at(end, listen(&mut channel, command, limit)).await {
+            Ok(Some(answer)) => (Answer::Complete(answer), true),
+            Ok(None) => (Answer::Nothing, false),
+            Err(_) => (Answer::Late, false),
+        };
+        if !is_over {
+            // Dropping the channel would leave it open on the server. The command must
+            // end too, because a server may allow only one at a time.
+            let _ = channel.signal(Sig::KILL).await;
+            let _ = channel.close().await;
         }
+        answer
     }
 
     /// Opens a channel for files next to the shell.
@@ -128,6 +135,34 @@ impl Connection {
             Ok(()) => Ok(channel.into_stream()),
             Err(ConnectError::ClosedByServer) => Err(SftpError::Disconnected),
             Err(_) => Err(SftpError::NotOffered),
+        }
+    }
+}
+
+/// What came of [`Connection::ask`].
+pub(crate) enum Answer {
+    /// Everything that the command printed.
+    Complete(Vec<u8>),
+    /// The server does not allow it, or it was too much.
+    Nothing,
+    /// It took too long. The server may need a moment to end the command.
+    Late,
+}
+
+/// Runs a command and reads what it prints. `None` if there is no answer, or if it is
+/// longer than `limit`.
+async fn listen(channel: &mut Channel<Msg>, command: &str, limit: usize) -> Option<Vec<u8>> {
+    channel.exec(true, command).await.ok()?;
+    let mut answer = Vec::new();
+    confirm(channel, &mut answer).await.ok()?;
+    loop {
+        match channel.wait().await {
+            Some(ChannelMsg::Data { data }) => answer.extend_from_slice(&data),
+            Some(ChannelMsg::Close) | None => return Some(answer),
+            Some(_) => {}
+        }
+        if answer.len() > limit {
+            return None;
         }
     }
 }

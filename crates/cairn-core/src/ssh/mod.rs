@@ -19,4 +19,4 @@ pub use secrecy::SecretString;
 pub(crate) use auth::{Login, load_key};
 pub(crate) use connection::Connection;
 pub(crate) use request::check_server;
-pub(crate) use shell::{Shell, ShellOutput, ShellReader, ShellWriter};
+pub(crate) use shell::{Answer, Shell, ShellOutput, ShellReader, ShellWriter};

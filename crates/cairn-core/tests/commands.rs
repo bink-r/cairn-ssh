@@ -18,7 +18,7 @@ use cairn_core::ssh::ConnectRequest;
 use cairn_core::suggest::{CommandOptions, Take};
 use support::session::*;
 use support::{SshServer, SshServerOptions, TestResult, USER};
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep};
 
 /// A server with one shell, and a saved host for it.
 struct Fixture {
@@ -437,5 +437,39 @@ async fn everything_can_be_turned_off() -> TestResult {
     assert!(!log.contains("cairn-programs"), "{log}");
     drop(manager);
     assert!(!fixture.commands_dir().exists());
+    Ok(())
+}
+
+/// A server that does not say in time which programs it has, and that allows only one
+/// channel, still gives a shell. Without help, because nothing is known.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs Docker"]
+async fn a_late_answer_does_not_cost_the_shell() -> TestResult {
+    let server = SshServer::start(SshServerOptions {
+        max_sessions: 1,
+        ..SshServerOptions::default()
+    })
+    .await?;
+    let (first, id) = shell(&server).await?;
+    // It is read before every command that is not typed by somebody.
+    let slow = "case $- in *i*) ;; *) sleep 60;; esac";
+    type_text(
+        get(&first, &id),
+        &format!("sed -i '1i {slow}' .bashrc; echo go-$((1+1))\r"),
+    );
+    wait_screen(get(&first, &id), "go-2").await;
+    drop(first);
+
+    let started = Instant::now();
+    let (manager, id) = shell(&server).await?;
+    println!("the shell came after {:?}", started.elapsed());
+    let session = get(&manager, &id);
+    type_text(session, "echo here-$((1+1)); pgrep -c sleep\r");
+    wait_screen(session, "here-2").await;
+    // Nothing goes on in the background.
+    wait_for(session, "no sleep", |session| {
+        screen(session).lines().any(|line| line == "0")
+    })
+    .await;
     Ok(())
 }
