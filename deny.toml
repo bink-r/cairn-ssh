@@ -1,6 +1,8 @@
-# For cargo-deny: which licenses and sources the libraries in Cairn may have.
+# For cargo-deny: which licenses and sources the libraries in Cairn may have, and which
+# known problems are accepted.
 #
 #   cargo deny check licenses sources
+#   cargo deny check advisories
 
 [graph]
 targets = [
@@ -10,6 +12,12 @@ targets = [
     "x86_64-unknown-linux-gnu",
 ]
 all-features = true
+
+[advisories]
+# Every entry needs a reason, and goes away once there is a way out.
+ignore = [
+    { id = "RUSTSEC-2026-0724", reason = "Linux only: a local program can stop the part for screen readers. That library still needs the old zbus; the one for the keychain is fixed" },
+]
 
 [licenses]
 allow = [
