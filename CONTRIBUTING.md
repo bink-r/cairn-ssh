@@ -23,7 +23,7 @@ Desktop to be running. Add `-Keychain` to save, read, and delete a test entry in
 keychain.
 
 The licenses of the libraries are checked too if you have `cargo-deny`; CI always does. The allowed
-ones are in [deny.toml](deny.toml).
+ones are in [deny.toml](deny.toml). Known vulnerabilities are looked for every week, apart from the other checks.
 
 The scripts also work in `pwsh` on Linux and macOS. The packages that Linux needs for building are in
 [ci.yml](.github/workflows/ci.yml).

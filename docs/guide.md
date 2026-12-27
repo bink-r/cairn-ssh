@@ -23,7 +23,7 @@ presets; Settings shows those of the preset you use.
 | Ctrl+Tab, Ctrl+Shift+Tab | Next and previous tab |
 | Ctrl+Shift+N | Open a terminal on your own computer |
 | Ctrl+Shift+F | Show or hide the files on the server |
-| Ctrl+K | Command palette: find an action, a tab, or a host |
+| Ctrl+Shift+P, or Ctrl+K in `windows` | Command palette: find an action, a tab, or a host. Programs that fill the screen, such as nano, get Ctrl+K themselves |
 | Right or End, Alt+Right | Take a suggested command, or one word of it |
 
 - A mark on a tab tells that it is connecting (ring), needs an answer (question mark), has new
@@ -60,13 +60,14 @@ your own aliases, until you have used one. A wrong option or file name is not ma
 - **Encrypted.** The files are in `commands` in Cairn's configuration directory, and their key is in the keychain. Without a
   keychain Cairn remembers only until it closes.
 - **Not remembered:** what you type without seeing it, such as a password, answers to a question, what begins with a
-  space, and what seems to hold a secret, such as `TOKEN=...` or `mysql -pSecret`. Cairn cannot recognize every secret. Begin
-  a command with a space if nobody may keep it.
+  space, what is typed inside a database program such as `psql`, and what seems to hold a secret, such as `TOKEN=...` or
+  `mysql -pSecret`. Cairn cannot recognize every secret. Begin a command with a space if nobody may keep it.
 - **Forgetting:** "Forget commands" in the menu of a host, or "Forget all commands" in Settings.
 - **How it knows:** Cairn reads the line from the screen, and after the login it asks the server once which programs are
   there. That does not go through your shell. Nothing is installed or changed on the server.
 
-If a server has the shell **fish**, Cairn starts it in place of your own shell, and then fish does all this in its own way.
+If a server has the shell **fish**, Cairn can start it in place of your own shell: turn on "Start fish if the server has it" in
+Settings. Then fish does all this in its own way, but without the aliases of your own shell.
 Your login shell stays what it is. Every part can be turned off under "Commands" in Settings.
 
 ## Connecting again
@@ -103,6 +104,8 @@ shell, so there is no second login.
 - **Nothing is replaced** unless you say so. A file gets its real name only when it is complete,
   so there is never half a file under it. If something goes wrong, Cairn removes the temporary
   file, or tells you where it is.
+- **A replaced file** keeps its permissions, owner, and group. Usually only root may keep the owner of somebody else's file. If the
+  server does not allow it, the file is yours afterwards, and the transfer says so.
 - **Links** inside a folder are not followed, and are listed at the end.
 - **Names** that your system cannot use are never used as they are. Cairn suggests another one.
 - **Deleting** only works for files and empty folders, and asks first. There is no way back.

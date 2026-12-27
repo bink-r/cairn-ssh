@@ -55,5 +55,8 @@ Only the newest version gets fixes.
     the tab on screen.
 29. PowerShell is started by its full path, in quotes, and never looked up in `PATH`.
 30. Commands in a local terminal are never followed, suggested, or remembered.
+31. The prompt of a database program is not the prompt of a shell. What a newer version recognizes as a secret also leaves the
+    files that an older one wrote.
+32. A replaced file on the server never gives a group rights that were meant for another group.
 
 The tests cover most of these. For a new rule, break the code on purpose once, to see that a test notices.

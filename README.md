@@ -45,10 +45,10 @@ https://github.com/user-attachments/assets/bc7b486f-4c6c-4599-909a-878c90a5e156
 - **Tabs.** Every connection has its own tab, and a mark shows when one needs you or has new output.
 - **Files.** See the files on the server below the terminal. Drop files on it to upload them, and copy whole folders.
 - **Suggested commands.** Cairn finishes what you type with what you ran before on that server, and shows names that the
-  server does not know in red. It works in bash and zsh, with nothing to install on the server. If the server has the shell fish,
-  Cairn starts that.
+  server does not know in red. It works in bash and zsh, with nothing to install on the server. If you like, Cairn
+  starts the shell fish where a server has it.
 - **Local terminal.** One click opens PowerShell, or your own shell on macOS and Linux, in a tab next to your servers.
-- **Command palette.** Ctrl+K finds a host, an open tab, or an action.
+- **Command palette.** Ctrl+Shift+P finds a host, an open tab, or an action. Ctrl+K does too on Windows, and Cmd+K on a Mac.
 - **Connecting again.** If the connection to a saved host is lost, Cairn tries again for about ten minutes, and the
   text stays.
 - **Your keys.** Four sets of keybindings, and an editor to make your own.
@@ -83,7 +83,7 @@ First check that the file is the one from the release. On Windows, compare this 
 `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\cairn-0.1.0-windows-x64-setup.exe
+Get-FileHash .\cairn-0.1.1-windows-x64-setup.exe
 ```
 
 On macOS use `shasum -a 256 <file>`, and on Linux `sha256sum <file>`. If they are the same:
@@ -110,7 +110,8 @@ The code has had no independent security review. Found a problem? See [SECURITY.
 
 ## Not there yet
 
-SSH agent, jump hosts, port forwarding, host certificates, signed packages, and automatic updates.
+Logins with a second step, such as a code from your phone, SSH agent, jump hosts, port forwarding, host certificates, signed
+packages, and automatic updates.
 
 ## More
 
