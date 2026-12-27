@@ -109,6 +109,13 @@ pub enum Note {
     Failed(SftpError),
     /// A temporary file is still on the server.
     LeftBehind(RemotePath),
+    /// A file was replaced, and the server did not let it keep its owner or group.
+    Owner {
+        /// Where, ready to be shown.
+        path: String,
+        /// Only the group is another one.
+        has_owner: bool,
+    },
 }
 
 impl fmt::Display for Note {
@@ -137,6 +144,20 @@ impl fmt::Display for Note {
             Note::LeftBehind(path) => {
                 write!(f, "the temporary file {path} is still on the server")
             }
+            Note::Owner {
+                path,
+                has_owner: false,
+            } => write!(
+                f,
+                "{path} now belongs to you, because the server does not let you keep its owner"
+            ),
+            Note::Owner {
+                path,
+                has_owner: true,
+            } => write!(
+                f,
+                "{path} has another group now, because the server does not let you keep the old one"
+            ),
         }
     }
 }

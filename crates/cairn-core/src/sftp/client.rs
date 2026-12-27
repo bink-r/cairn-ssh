@@ -313,6 +313,21 @@ impl OpenHandle {
         Ok(self.raw.fstat(self.get()).await?.attrs.size)
     }
 
+    /// The numbers of the owner and the group, if the server tells them.
+    pub(super) async fn owner(&self) -> Option<(u32, u32)> {
+        let attributes = self.raw.fstat(self.get()).await.ok()?.attrs;
+        attributes.uid.zip(attributes.gid)
+    }
+
+    pub(super) async fn set_owner(&self, user: u32, group: u32) -> Result<(), ProtocolError> {
+        let attributes = FileAttributes {
+            uid: Some(user),
+            gid: Some(group),
+            ..FileAttributes::empty()
+        };
+        self.raw.fsetstat(self.get(), attributes).await.map(drop)
+    }
+
     pub(super) async fn set_mode(&self, mode: u32) -> Result<(), ProtocolError> {
         let attributes = FileAttributes {
             permissions: Some(mode),

@@ -19,7 +19,7 @@ use cairn_core::sftp::{
 };
 use cairn_core::ssh::ConnectRequest;
 use support::session::*;
-use support::{SshServer, SshServerOptions, TestResult, USER};
+use support::{SshServer, SshServerOptions, TestResult, USER, keys};
 use tempfile::tempdir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
@@ -304,6 +304,94 @@ async fn copying_files() -> TestResult {
             .to_string()
             .starts_with("the server denies access to /etc/")
     );
+    Ok(())
+}
+
+/// Uploads `source` over a file that is there, and returns the transfer.
+async fn replace(files: &Files, source: &Path, folder: &str) -> Transfer {
+    files.upload(vec![source.to_owned()], &path(folder));
+    let asking = |transfer: &Transfer| matches!(transfer.state, TransferState::Asking(_));
+    let asked = wait_transfer(files, "question", asking).await;
+    let TransferState::Asking(question) = &asked.state else {
+        unreachable!()
+    };
+    files.answer(asked.id, question, Answer::Replace { for_all: false });
+    let transfer = over(files).await;
+    assert!(
+        matches!(transfer.state, TransferState::Done),
+        "{transfer:?}"
+    );
+    transfer
+}
+
+/// A replaced file still belongs to the same user and group, or the user hears it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs Docker"]
+async fn replacing_keeps_the_owner() -> TestResult {
+    let key_file = keys::ed25519()?;
+    let server = SshServer::start(SshServerOptions {
+        authorized_keys: key_file.public.clone(),
+        root_login: true,
+        ..SshServerOptions::default()
+    })
+    .await?;
+    let here = tempdir()?;
+    let source = here.path().join("page");
+    fs::write(&source, "new\n")?;
+
+    let mut manager = manager()?;
+    let credentials = key(&key_file.path, None);
+    let request = ConnectRequest::new(&server.host, server.port, "root", credentials)?;
+    let root_id = open_request(&mut manager, request)?;
+    let root = get(&manager, &root_id);
+    accept_key(root, &server).await;
+    wait_for(root, "prompt of root", |session| {
+        screen(session).ends_with('#')
+    })
+    .await;
+    // The helpers wait for the prompt of a user.
+    type_text(root, "PS1='root$ '\r");
+    let make = "mkdir -p /srv/web && cd /srv/web && echo old > page && chmod 640 page";
+    run(root, &format!("{make} && chown www-data:www-data page")).await;
+    root.files().open();
+    settle(root.files()).await;
+    let transfer = replace(root.files(), &source, "/srv/web").await;
+    assert!(transfer.notes.is_empty(), "{:?}", transfer.notes);
+    run(root, "stat -c %U:%G:%a page; cat page").await;
+    assert!(shows(root, "www-data:www-data:640"), "{}", screen(root));
+    assert!(shows(root, "new"), "{}", screen(root));
+
+    // Others may not give a file away, but to a group of their own.
+    run(root, "chown www-data:sudo page && chown cairn .").await;
+    let id = open(&mut manager, &server, password(&server))?;
+    let session = get(&manager, &id);
+    log_in(session, &server).await;
+    session.files().open();
+    settle(session.files()).await;
+    let transfer = replace(session.files(), &source, "/srv/web").await;
+    let note = "/srv/web/page now belongs to you, because";
+    assert!(transfer.notes[0].to_string().starts_with(note));
+    run(session, "stat -c %U:%G:%a /srv/web/page").await;
+    assert!(shows(session, "cairn:sudo:640"), "{}", screen(session));
+
+    // The group of the user gets nothing that was meant for the old one.
+    let root = get(&manager, &root_id);
+    run(root, "chown www-data:www-data page").await;
+    let session = get(&manager, &id);
+    let transfer = replace(session.files(), &source, "/srv/web").await;
+    assert_eq!(transfer.notes.len(), 1);
+    run(session, "stat -c %U:%G:%a /srv/web/page").await;
+    assert!(shows(session, "cairn:cairn:600"), "{}", screen(session));
+
+    // Only the group is another one.
+    let root = get(&manager, &root_id);
+    run(root, "chown cairn:www-data page && chmod 664 page").await;
+    let session = get(&manager, &id);
+    let transfer = replace(session.files(), &source, "/srv/web").await;
+    let note = "/srv/web/page has another group now, because";
+    assert!(transfer.notes[0].to_string().starts_with(note));
+    run(session, "stat -c %U:%G:%a /srv/web/page").await;
+    assert!(shows(session, "cairn:cairn:644"), "{}", screen(session));
     Ok(())
 }
 

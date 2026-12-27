@@ -81,6 +81,10 @@ pub struct SshServerOptions {
     pub shell: &'static str,
     /// The shell fish is there too.
     pub has_fish: bool,
+    /// Root can log in as well, with a key of `authorized_keys`.
+    pub root_login: bool,
+    /// How many channels one connection may have at once.
+    pub max_sessions: u32,
 }
 
 impl Default for SshServerOptions {
@@ -94,6 +98,8 @@ impl Default for SshServerOptions {
             password: None,
             shell: "/bin/bash",
             has_fish: false,
+            root_login: false,
+            max_sessions: 10,
         }
     }
 }
@@ -144,6 +150,8 @@ impl SshServer {
             .with_env_var("CAIRN_TEST_HOST_KEY", host_key)
             .with_env_var("CAIRN_TEST_SHELL", options.shell)
             .with_env_var("CAIRN_TEST_FISH", if options.has_fish { "1" } else { "" })
+            .with_env_var("CAIRN_TEST_ROOT", if options.root_login { "1" } else { "" })
+            .with_env_var("CAIRN_TEST_MAX_SESSIONS", options.max_sessions.to_string())
             .with_env_var(
                 "CAIRN_TEST_HOST_KEY_ALGORITHMS",
                 options.host_key_algorithms.unwrap_or_default(),

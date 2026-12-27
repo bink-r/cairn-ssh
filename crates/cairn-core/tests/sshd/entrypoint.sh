@@ -9,6 +9,8 @@
 #   CAIRN_TEST_HOST_KEY_ALGORITHMS  if set, passed to sshd as HostKeyAlgorithms
 #   CAIRN_TEST_SHELL                login shell of user cairn; default /bin/bash
 #   CAIRN_TEST_FISH                 if set, the shell fish is there
+#   CAIRN_TEST_ROOT                 if set, root can log in too, with the same keys
+#   CAIRN_TEST_MAX_SESSIONS         if set, passed to sshd as MaxSessions
 set -eu
 
 if [ -n "${CAIRN_TEST_FISH:-}" ]; then
@@ -45,6 +47,17 @@ printf '%s\n' "$authorized_keys" > /home/cairn/.ssh/authorized_keys
 chown cairn:cairn /home/cairn/.ssh/authorized_keys
 chmod 600 /home/cairn/.ssh/authorized_keys
 
+users=cairn
+root_login=no
+if [ -n "${CAIRN_TEST_ROOT:-}" ]; then
+    users="cairn root"
+    root_login=prohibit-password
+    install -d -m 700 /root/.ssh
+    install -m 600 /home/cairn/.ssh/authorized_keys /root/.ssh/authorized_keys
+fi
+max_sessions=${CAIRN_TEST_MAX_SESSIONS:-10}
+unset CAIRN_TEST_ROOT CAIRN_TEST_MAX_SESSIONS
+
 case $host_key in
     ed25519 | rsa | ecdsa) types=$host_key ;;
     all) types="ed25519 rsa ecdsa" ;;
@@ -71,8 +84,9 @@ config=/etc/ssh/cairn_sshd_config
 # Without a UTF-8 locale, bash shows typed letters such as "é" as octal codes.
 cat > "$config" <<CONFIG
 Port 22
-PermitRootLogin no
-AllowUsers cairn
+PermitRootLogin $root_login
+AllowUsers $users
+MaxSessions $max_sessions
 PubkeyAuthentication yes
 PasswordAuthentication $password_auth
 KbdInteractiveAuthentication $kbd_interactive_auth

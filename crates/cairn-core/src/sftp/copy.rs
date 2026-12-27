@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use russh_sftp::client::error::Error as ProtocolError;
-use russh_sftp::protocol::StatusCode;
+use russh_sftp::protocol::{FileAttributes, StatusCode};
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, timeout};
 
@@ -31,6 +31,16 @@ pub(super) enum Placed {
     Yes,
     /// Something has the name already, and nothing was changed.
     Taken,
+}
+
+/// Whether a file that takes the place of another still belongs to the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kept {
+    All,
+    /// Another user owns it, and maybe another group.
+    NotOwner,
+    /// Only the group is another one.
+    NotGroup,
 }
 
 /// Told about every number of bytes that has been copied.
@@ -221,22 +231,24 @@ impl RemotePart {
         }
     }
 
-    /// Creates the file and copies the local file `source` into it. `mode` is for
-    /// a file that takes the place of another.
+    /// Creates the file and copies the local file `source` into it. `old` is the file
+    /// that it takes the place of: it gets the same owner, group, and permissions, as
+    /// far as the server allows.
     pub(super) async fn upload(
         &self,
         source: &Path,
-        mode: Option<u32>,
+        old: Option<&FileAttributes>,
         report: Report<'_>,
-    ) -> Result<(), SftpError> {
+    ) -> Result<Kept, SftpError> {
         let path = source.to_owned();
         let mut file = on_disk(source, move || File::open(path)).await?;
         let handle = self.client.create(&self.temporary).await?;
         let failed = |error| SftpError::about(&self.temporary, error);
-        if let Some(mode) = mode {
-            // Better than nothing: a server may not allow it.
-            let _ = handle.set_mode(mode & 0o777).await;
-        }
+        // Before there is anything in it that not everybody may read.
+        let kept = match old {
+            Some(old) => take_over(&handle, old).await,
+            None => Kept::All,
+        };
 
         let mut pace = Pace::new();
         let mut under_way = VecDeque::new();
@@ -272,7 +284,8 @@ impl RemotePart {
         while let Some(oldest) = under_way.pop_front() {
             confirm(oldest, &mut pace, report).await.map_err(failed)?;
         }
-        self.finish(handle, offset).await
+        self.finish(handle, offset).await?;
+        Ok(kept)
     }
 
     async fn finish(&self, handle: OpenHandle, sent: u64) -> Result<(), SftpError> {
@@ -319,6 +332,49 @@ impl RemotePart {
     }
 }
 
+/// Gives a new file the owner, the group, and the permissions of `old`. Usually only
+/// root may give a file to somebody else, and others only to a group of their own.
+async fn take_over(file: &OpenHandle, old: &FileAttributes) -> Kept {
+    let mut mode = old.permissions.map(|mode| mode & 0o777);
+    let mut kept = Kept::All;
+    if let Some((user, group)) = old.uid.zip(old.gid) {
+        let mut now = file.owner().await;
+        if now != Some((user, group)) {
+            // What came of it is looked up, whatever the server says.
+            let _ = file.set_owner(user, group).await;
+            now = file.owner().await;
+        }
+        if let Some((own, other)) = now
+            && own != user
+            && other != group
+        {
+            let _ = file.set_owner(own, group).await;
+            now = file.owner().await;
+        }
+        let has_group = now.is_some_and(|(_, now)| now == group);
+        if !has_group {
+            mode = mode.map(for_another_group);
+        }
+        kept = match now {
+            Some((now, _)) if now == user && has_group => Kept::All,
+            Some((now, _)) if now == user => Kept::NotGroup,
+            _ => Kept::NotOwner,
+        };
+    }
+    if let Some(mode) = mode {
+        // Better than nothing: a server may not allow it.
+        let _ = file.set_mode(mode).await;
+    }
+    kept
+}
+
+/// The permissions if the file is now for another group. That one may do no more than
+/// everybody else, because the rights were not meant for it.
+fn for_another_group(mode: u32) -> u32 {
+    let everybody = mode & 0o007;
+    (mode & 0o707) | (mode & (everybody << 3))
+}
+
 type Sent = (u64, Instant, russh_sftp::client::rawsession::PendingWrite);
 
 /// Waits until the server has written it. Returns how much it was.
@@ -331,4 +387,24 @@ async fn confirm(
     pace.answered(size, asked.elapsed());
     report(size);
     Ok(size)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn another_group_gets_no_rights_of_the_old_one() {
+        for (old, new) in [
+            (0o640, 0o600),
+            (0o644, 0o644),
+            (0o664, 0o644),
+            (0o770, 0o700),
+            (0o775, 0o755),
+            (0o777, 0o777),
+            (0o604, 0o604),
+        ] {
+            assert_eq!(for_another_group(old), new, "{old:o}");
+        }
+    }
 }

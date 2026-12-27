@@ -10,7 +10,7 @@ use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 
 use super::client::Client;
-use super::copy::{Placed, RemotePart, download};
+use super::copy::{Kept, Placed, RemotePart, download};
 use super::name::readable_path;
 use super::transfer::{Board, Order};
 use super::{
@@ -330,7 +330,7 @@ impl Job<'_> {
         mut target: RemotePath,
         new: Facts,
     ) -> Result<Decision> {
-        let mut mode = None;
+        let mut old = None;
         let mut replace = false;
         if let Some((kind, attributes)) = self.unless_canceled(self.client.look(&target)).await? {
             if kind == EntryKind::Folder {
@@ -347,9 +347,7 @@ impl Job<'_> {
                 target = self.unless_canceled(self.client.resolve(&target)).await?;
             }
             let behind = self.unless_canceled(self.client.look_behind(&target));
-            mode = behind
-                .await?
-                .and_then(|(_, attributes)| attributes.permissions);
+            old = behind.await?.map(|(_, attributes)| attributes);
         }
 
         let (Some(folder), Some(name)) = (target.parent(), target.name()) else {
@@ -358,10 +356,20 @@ impl Job<'_> {
         let part = RemotePart::new(self.client, &folder, &name);
         let report = |bytes| self.board.progress(self.id, bytes);
         let copied = self
-            .unless_canceled(part.upload(source, mode, &report))
+            .unless_canceled(part.upload(source, old.as_ref(), &report))
             .await;
         let result = match copied {
-            Ok(()) => self.place_remote(&part, &target, replace, new).await,
+            Ok(kept) => {
+                let placed = self.place_remote(&part, &target, replace, new).await;
+                if matches!(placed, Ok(Decision::Copy)) && kept != Kept::All {
+                    let note = Note::Owner {
+                        path: target.to_string(),
+                        has_owner: kept == Kept::NotGroup,
+                    };
+                    self.board.note(self.id, note);
+                }
+                placed
+            }
             Err(stop) => Err(stop),
         };
         if !matches!(result, Ok(Decision::Copy))
