@@ -86,7 +86,7 @@ impl SettingsStore {
                 suggest: file.suggest_commands.unwrap_or(true),
                 mark_unknown: file.mark_unknown_commands.unwrap_or(true),
                 remember: file.remember_commands.unwrap_or(true),
-                start_fish: file.start_fish.unwrap_or(true),
+                start_fish: file.start_fish.unwrap_or(false),
             },
         })
     }
@@ -113,7 +113,7 @@ impl SettingsStore {
             suggest_commands: (!settings.commands.suggest).then_some(false),
             mark_unknown_commands: (!settings.commands.mark_unknown).then_some(false),
             remember_commands: (!settings.commands.remember).then_some(false),
-            start_fish: (!settings.commands.start_fish).then_some(false),
+            start_fish: settings.commands.start_fish.then_some(true),
         })
         .map_err(|source| SettingsError::Serialize {
             path: self.path.clone(),
@@ -291,7 +291,7 @@ mod tests {
                 ..all
             },
             CommandOptions {
-                start_fish: false,
+                start_fish: true,
                 ..all
             },
             all,

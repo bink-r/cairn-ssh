@@ -44,6 +44,7 @@ pub struct KeyTester {
     chord: Option<KeyChord>,
     has_selection: bool,
     has_suggestion: bool,
+    is_full_screen: bool,
 }
 
 impl KeyTester {
@@ -162,7 +163,8 @@ fn commands(
     widgets::secondary(
         ui,
         theme,
-        "The shell fish suggests commands itself. This is for the next connection.",
+        "The shell fish suggests commands itself, but does not have the aliases of your own \
+         shell. This is for the next connection.",
     );
     if widgets::button(ui, theme, Icon::Delete, "Forget all commands").clicked() {
         return Some(Request::ForgetCommands);
@@ -259,10 +261,17 @@ fn key_tester(ui: &mut Ui, theme: &Theme, keymap: &Keymap, tester: &mut KeyTeste
         &mut tester.has_suggestion,
         "A command is suggested",
     );
+    widgets::checkbox(
+        ui,
+        theme,
+        &mut tester.is_full_screen,
+        "A program has the whole screen",
+    );
 
     let context = KeyContext {
         has_selection: tester.has_selection,
         has_suggestion: tester.has_suggestion,
+        is_full_screen: tester.is_full_screen,
     };
     let result = tester.chord.map(|chord| {
         let meaning = match keymap.resolve(chord, context) {

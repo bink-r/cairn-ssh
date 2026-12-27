@@ -120,22 +120,23 @@ fn the_choices_are_saved() {
     for label in labels {
         choose(&mut harness, Role::CheckBox, label);
     }
-    let all_off = |harness: &App| {
+    // Everything but fish is on at first.
+    let is_other = |harness: &App| {
         let options = harness.state().preferences.commands();
-        !(options.suggest || options.mark_unknown || options.remember || options.start_fish)
+        !(options.suggest || options.mark_unknown || options.remember) && options.start_fish
     };
-    assert!(all_off(&harness));
+    assert!(is_other(&harness));
     drop(harness);
     let saved = std::fs::read_to_string(dir.path().join("settings.toml")).unwrap();
     for name in [
         "suggest-commands = false",
         "mark-unknown-commands = false",
         "remember-commands = false",
-        "start-fish = false",
+        "start-fish = true",
     ] {
         assert!(saved.contains(name), "{saved}");
     }
-    assert!(all_off(&start(dir.path(), Platform::Windows)));
+    assert!(is_other(&start(dir.path(), Platform::Windows)));
 }
 
 #[test]

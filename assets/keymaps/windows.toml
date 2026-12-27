@@ -63,6 +63,11 @@ when = "suggestion"
 [[bindings]]
 action = "command-palette"
 keys = ["Ctrl+K"]
+when = "no-full-screen"
+
+[[bindings]]
+action = "command-palette"
+keys = ["Ctrl+Shift+P"]
 
 [[bindings]]
 action = "open-settings"

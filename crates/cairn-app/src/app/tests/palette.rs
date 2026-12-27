@@ -13,6 +13,7 @@ use super::session::{
 use super::{CTRL, WINDOW, config_dir, press, shows_heading, start, write_preset};
 use crate::session::Phase;
 use crate::session::fake::FakeSession;
+use crate::terminal_view::TerminalHost as _;
 
 const LARGE: [f32; 2] = [1100.0, 720.0];
 
@@ -253,9 +254,12 @@ fn every_preset_opens_it_and_vim_keeps_its_key() {
     );
     for (preset, held, key) in [
         ("windows", CTRL, Key::K),
-        ("linux-terminal", CTRL, Key::K),
+        ("windows", CTRL | Modifiers::SHIFT, Key::P),
+        ("linux-terminal", CTRL | Modifiers::SHIFT, Key::P),
         ("macos", Modifiers::MAC_CMD, Key::K),
+        ("macos", Modifiers::MAC_CMD | Modifiers::SHIFT, Key::P),
         ("vim-friendly", CTRL | Modifiers::SHIFT, Key::K),
+        ("vim-friendly", CTRL | Modifiers::SHIFT, Key::P),
         ("mine", Modifiers::NONE, Key::F1),
     ] {
         let settings = format!("schema = 1\nkeymap-preset = \"{preset}\"\n");
@@ -264,7 +268,7 @@ fn every_preset_opens_it_and_vim_keeps_its_key() {
         let fake = attach(&mut harness, Phase::Connected);
         harness.run();
         harness.step();
-        if preset == "vim-friendly" {
+        if matches!(preset, "vim-friendly" | "linux-terminal") {
             type_key(&mut harness, CTRL, Key::K, "");
             assert_eq!(fake.take_sent(), b"\x0b");
         }
@@ -272,6 +276,28 @@ fn every_preset_opens_it_and_vim_keeps_its_key() {
         assert!(is_open(&harness), "{preset}");
         assert_eq!(fake.take_sent(), b"", "{preset}");
     }
+}
+
+#[test]
+fn an_editor_gets_ctrl_k_and_the_other_key_still_opens_it() {
+    let dir = config_dir();
+    let mut harness = start(dir.path(), Platform::Windows);
+    let fake = attach(&mut harness, Phase::Connected);
+    harness.run();
+    harness.step();
+    fake.terminal().advance(b"\x1b[?1049h");
+    type_key(&mut harness, CTRL, Key::K, "");
+    assert_eq!(fake.take_sent(), b"\x0b");
+    assert!(!is_open(&harness));
+    press(&mut harness, CTRL | Modifiers::SHIFT, Key::P);
+    assert!(is_open(&harness));
+    assert_eq!(fake.take_sent(), b"");
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+
+    // Back at the prompt.
+    fake.terminal().advance(b"\x1b[?1049l");
+    press(&mut harness, CTRL, Key::K);
+    assert!(is_open(&harness));
 }
 
 #[test]

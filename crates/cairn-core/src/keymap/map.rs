@@ -13,6 +13,9 @@ pub struct KeyContext {
     pub has_selection: bool,
     /// Whether a command is suggested in the focused terminal.
     pub has_suggestion: bool,
+    /// Whether a program in the focused terminal has the whole screen, as an editor
+    /// does.
+    pub is_full_screen: bool,
 }
 
 /// When a binding applies.
@@ -28,6 +31,8 @@ pub enum Condition {
     NoSelection,
     /// Only while a command is suggested.
     Suggestion,
+    /// Not while a program has the whole screen of the terminal.
+    NoFullScreen,
 }
 
 impl Condition {
@@ -38,6 +43,7 @@ impl Condition {
             Condition::Selection => context.has_selection,
             Condition::NoSelection => !context.has_selection,
             Condition::Suggestion => context.has_suggestion,
+            Condition::NoFullScreen => !context.is_full_screen,
         }
     }
 
@@ -312,10 +318,12 @@ mod tests {
     const SELECTED: KeyContext = KeyContext {
         has_selection: true,
         has_suggestion: false,
+        is_full_screen: false,
     };
     const UNSELECTED: KeyContext = KeyContext {
         has_selection: false,
         has_suggestion: false,
+        is_full_screen: false,
     };
 
     fn id() -> PresetId {

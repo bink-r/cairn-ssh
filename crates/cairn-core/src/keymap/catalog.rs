@@ -226,7 +226,7 @@ mod tests {
         CloseTab, CommandPalette, Copy, LocalTerminal, NewTab, NextTab, OpenSettings, Paste,
         PreviousTab, ShowFiles, TakeSuggestedWord, TakeSuggestion, ZoomIn, ZoomOut, ZoomReset,
     };
-    use Condition::{Always, Selection, Suggestion};
+    use Condition::{Always, NoFullScreen, Selection, Suggestion};
 
     type Row = (Action, &'static str, Condition);
 
@@ -247,7 +247,7 @@ mod tests {
         (TakeSuggestion, "ArrowRight", Suggestion),
         (TakeSuggestion, "End", Suggestion),
         (TakeSuggestedWord, "Alt+ArrowRight", Suggestion),
-        (CommandPalette, "Ctrl+K", Always),
+        (CommandPalette, "Ctrl+Shift+P", Always),
         (OpenSettings, "Ctrl+,", Always),
     ];
 
@@ -270,7 +270,8 @@ mod tests {
         (TakeSuggestion, "ArrowRight", Suggestion),
         (TakeSuggestion, "End", Suggestion),
         (TakeSuggestedWord, "Alt+ArrowRight", Suggestion),
-        (CommandPalette, "Ctrl+K", Always),
+        (CommandPalette, "Ctrl+K", NoFullScreen),
+        (CommandPalette, "Ctrl+Shift+P", Always),
         (OpenSettings, "Ctrl+,", Always),
     ];
 
@@ -292,6 +293,7 @@ mod tests {
         (TakeSuggestion, "End", Suggestion),
         (TakeSuggestedWord, "Alt+ArrowRight", Suggestion),
         (CommandPalette, "Cmd+K", Always),
+        (CommandPalette, "Shift+Cmd+P", Always),
         (OpenSettings, "Cmd+,", Always),
     ];
 
@@ -313,6 +315,7 @@ mod tests {
         (TakeSuggestion, "End", Suggestion),
         (TakeSuggestedWord, "Alt+ArrowRight", Suggestion),
         (CommandPalette, "Ctrl+Shift+K", Always),
+        (CommandPalette, "Ctrl+Shift+P", Always),
         (OpenSettings, "Ctrl+,", Always),
     ];
 
@@ -417,7 +420,7 @@ mod tests {
             (Windows, "Ctrl+V", paste, paste),
             (MacOs, "Ctrl+V", PASS, PASS),
             (VimFriendly, "Ctrl+V", PASS, PASS),
-            (LinuxTerminal, "Ctrl+K", palette, palette),
+            (LinuxTerminal, "Ctrl+K", PASS, PASS),
             (Windows, "Ctrl+K", palette, palette),
             (MacOs, "Ctrl+K", PASS, PASS),
             (VimFriendly, "Ctrl+K", PASS, PASS),
@@ -430,6 +433,29 @@ mod tests {
                 "{preset:?} {chord}"
             );
         }
+    }
+
+    /// Programs such as nano use Ctrl+K themselves.
+    #[test]
+    fn a_program_on_the_whole_screen_gets_ctrl_k() {
+        let context = KeyContext {
+            is_full_screen: true,
+            ..KeyContext::default()
+        };
+        let palette = Resolution::Action(CommandPalette);
+        for preset in [
+            BuiltinPreset::LinuxTerminal,
+            BuiltinPreset::Windows,
+            BuiltinPreset::VimFriendly,
+        ] {
+            assert_eq!(
+                resolve_in(preset, "Ctrl+K", context),
+                Resolution::PassThrough
+            );
+            assert_eq!(resolve_in(preset, "Ctrl+Shift+P", context), palette);
+        }
+        let mac = |chord| resolve_in(BuiltinPreset::MacOs, chord, context);
+        assert_eq!((mac("Cmd+K"), mac("Shift+Cmd+P")), (palette, palette));
     }
 
     #[test]

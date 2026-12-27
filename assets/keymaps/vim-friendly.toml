@@ -57,7 +57,7 @@ when = "suggestion"
 
 [[bindings]]
 action = "command-palette"
-keys = ["Ctrl+Shift+K"]
+keys = ["Ctrl+Shift+K", "Ctrl+Shift+P"]
 
 [[bindings]]
 action = "open-settings"

@@ -370,7 +370,11 @@ async fn marks_only_what_is_wrong() -> TestResult {
 #[ignore = "needs Docker"]
 async fn starts_fish_and_leaves_it_alone() -> TestResult {
     let fixture = Fixture::new("/bin/bash", true).await?;
-    let (manager, id) = fixture.open(CommandOptions::default()).await?;
+    let options = CommandOptions {
+        start_fish: true,
+        ..CommandOptions::default()
+    };
+    let (manager, id) = fixture.open(options).await?;
     let session = get(&manager, &id);
     type_keys(session, "echo $FISH_VERSION-\r").await;
     let shown = screen(session);
@@ -393,11 +397,8 @@ async fn starts_fish_and_leaves_it_alone() -> TestResult {
     drop(manager);
     assert!(!fixture.commands_dir().exists());
 
-    // Not if the user does not want it.
-    let options = CommandOptions {
-        start_fish: false,
-        ..CommandOptions::default()
-    };
+    // Not if the user did not ask for it.
+    let options = CommandOptions::default();
     let (manager, id) = fixture.open(options).await?;
     let session = get(&manager, &id);
     type_keys(session, "echo $BASH-\r").await;

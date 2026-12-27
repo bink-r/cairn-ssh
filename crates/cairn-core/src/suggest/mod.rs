@@ -38,7 +38,8 @@ pub struct CommandOptions {
     pub mark_unknown: bool,
     /// Remember what is run. What is known already stays.
     pub remember: bool,
-    /// Start the shell fish in place of another one if the server has it.
+    /// Start the shell fish in place of another one if the server has it. Not without
+    /// being asked: the aliases of the user are in their own shell.
     pub start_fish: bool,
 }
 
@@ -55,7 +56,7 @@ impl Default for CommandOptions {
             suggest: true,
             mark_unknown: true,
             remember: true,
-            start_fish: true,
+            start_fish: false,
         }
     }
 }

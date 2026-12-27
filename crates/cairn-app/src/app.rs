@@ -500,6 +500,10 @@ impl CairnApp {
                                 && self
                                     .terminal_host()
                                     .is_some_and(|host| host.line_hint().suggestion.is_some()),
+                            is_full_screen: focus == Focus::Terminal
+                                && self.terminal_host().is_some_and(|host| {
+                                    host.terminal().input_modes().alternate_screen
+                                }),
                         },
                     );
                     match route {
