@@ -129,6 +129,8 @@ pub(super) struct Follower {
     is_off: bool,
     /// The end of the first prompt after the login, if it is an unusual one.
     learned: Option<char>,
+    /// The word that it begins with.
+    learned_start: String,
     has_learned: bool,
     entered: Vec<String>,
     /// The last command, while its answer comes in.
@@ -334,19 +336,47 @@ impl Follower {
             let is_question = matches!(end, ':' | '?' | '!' | '.' | ',' | ')' | ']' | '"' | '\'');
             if !end.is_alphanumeric() && !is_question {
                 self.learned = Some(end);
+                self.learned_start = first_word(text).to_owned();
             }
+        }
+        if is_psql(text) {
+            return false;
         }
         if PROMPT_ENDS.contains(&end) {
             return true;
         }
         // Many programs have a prompt like `mysql>`, `>>>`, or `>`.
         let is_program = end == '>'
-            && text
-                .trim_end_matches('>')
-                .chars()
-                .all(|c| c.is_alphanumeric());
+            && (first_word(text) != self.learned_start
+                || text
+                    .trim_end_matches('>')
+                    .chars()
+                    .all(|c| c.is_alphanumeric()));
         self.learned == Some(end) && !is_program
     }
+}
+
+/// The letters and digits at the start of a prompt, such as the name of the user.
+fn first_word(prompt: &str) -> &str {
+    let end = prompt.find(|c: char| !c.is_alphanumeric());
+    &prompt[..end.unwrap_or(prompt.len())]
+}
+
+/// Whether this is the prompt of `psql` for an administrator, which ends like the
+/// one of a shell: the name of the database, what the program waits for, whether a
+/// transaction is open, and `#`. Passwords of a database are typed there.
+fn is_psql(prompt: &str) -> bool {
+    let Some(prompt) = prompt.strip_suffix('#') else {
+        return false;
+    };
+    let is_name = |prompt: &str| {
+        let name = prompt.strip_suffix(['=', '-', '*', '(', '\'', '"', '$', '^', '!']);
+        name.is_some_and(|name| {
+            let is_part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '.');
+            !name.is_empty() && name.chars().all(is_part)
+        })
+    };
+    is_name(prompt) || prompt.strip_suffix(['*', '!', '?']).is_some_and(is_name)
 }
 
 /// The line with the cursor, with all its rows if it was too long for one.

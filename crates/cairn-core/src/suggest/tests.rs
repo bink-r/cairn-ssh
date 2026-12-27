@@ -294,6 +294,30 @@ async fn forgetting_leaves_nothing() {
     assert_eq!(all(&again), ["pwd"]);
 }
 
+/// An older version of Cairn recognized fewer secrets.
+#[tokio::test]
+async fn secrets_that_are_recognized_later_leave_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(MemoryStore::default());
+    let id = host('a');
+    let key = file::FileKey::random().unwrap();
+    store.write(&SecretId::of_commands(), key.text()).unwrap();
+    let path = dir.path().join(format!("{id}.commands"));
+    let old = "c ls\nc ALTER USER bob PASSWORD 'geheim';\nc redis-cli -a geheim\nc pwd\nn ll\n";
+    fs::write(&path, file::seal(&key, id.as_str(), old).unwrap()).unwrap();
+
+    let (commands, known) = load(&store, dir.path(), &id).await;
+    assert!(commands.problem().is_none());
+    assert_eq!(all(&known), ["ls", "pwd"]);
+    // Nothing had to be typed for that.
+    let clean = fs::read(&path).unwrap();
+    let text = file::open(&key, id.as_str(), &clean).unwrap();
+    assert_eq!(text.as_str(), "c ls\nc pwd\nn ll\n");
+    // A file without secrets is left as it is.
+    load(&store, dir.path(), &id).await;
+    assert_eq!(fs::read(&path).unwrap(), clean);
+}
+
 #[tokio::test]
 async fn a_slow_write_does_not_bring_back_what_was_forgotten() {
     let known = HostCommands::new(Some(host('a')));

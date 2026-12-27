@@ -98,7 +98,7 @@ impl Commands {
         let result = match self.key(&mut key, false).await {
             Ok(Some(key)) => {
                 let id = id.clone();
-                blocking(move || read(&path, &id, &key)).await
+                blocking(move || read_clean(&path, &id, &key)).await
             }
             // The key is gone, so nobody can ever read this file.
             Ok(None) => Err(CommandsError::Damaged),
@@ -264,7 +264,18 @@ async fn blocking<T: Send + 'static>(
         .unwrap_or_else(|error| Err(CommandsError::Write(io::Error::other(error.to_string()))))
 }
 
-fn read(path: &Path, host: &HostId, key: &FileKey) -> Result<Option<Known>, CommandsError> {
+/// Reads the file, and writes it again without what may not be remembered. A newer
+/// version of Cairn recognizes more secrets than the one that wrote it.
+fn read_clean(path: &Path, host: &HostId, key: &FileKey) -> Result<Option<Known>, CommandsError> {
+    match read(path, host, key)? {
+        Some((_, true)) => merge(path, host, key, &[]).map(Some),
+        Some((known, false)) => Ok(Some(known)),
+        None => Ok(None),
+    }
+}
+
+/// What is in the file, and whether something in it may not be remembered.
+fn read(path: &Path, host: &HostId, key: &FileKey) -> Result<Option<(Known, bool)>, CommandsError> {
     let file = match fs::metadata(path) {
         Ok(data) if data.len() > MAX_FILE_BYTES => return Err(CommandsError::Damaged),
         _ => match fs::read(path) {
@@ -275,14 +286,15 @@ fn read(path: &Path, host: &HostId, key: &FileKey) -> Result<Option<Known>, Comm
     };
     let text = file::open(key, host.as_str(), &file)?;
     let mut known = Known::default();
+    let mut has_refused = false;
     for line in text.lines() {
         if let Some(command) = line.strip_prefix("c ") {
-            known.apply(&Change::Add(command.to_owned()));
+            has_refused |= !known.apply(&Change::Add(command.to_owned()));
         } else if let Some(name) = line.strip_prefix("n ") {
             known.apply(&Change::Learn(name.to_owned()));
         }
     }
-    Ok(Some(known))
+    Ok(Some((known, has_refused)))
 }
 
 /// Makes `changes` in the file. Another copy of Cairn may have changed it too.
@@ -294,7 +306,7 @@ fn merge(
 ) -> Result<Known, CommandsError> {
     let _lock = lock_file(path)?;
     let mut known = match read(path, host, key) {
-        Ok(known) => known.unwrap_or_default(),
+        Ok(found) => found.map(|(known, _)| known).unwrap_or_default(),
         // Nobody can read it any more, so nothing is lost.
         Err(CommandsError::Damaged) => Known::default(),
         Err(error) => return Err(error),

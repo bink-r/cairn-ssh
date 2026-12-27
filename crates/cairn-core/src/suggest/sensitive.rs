@@ -27,6 +27,10 @@ const SECRET_NAMES: &[&str] = &[
     "auth-key",
     "cookie",
     "bearer",
+    "storepass",
+    "keypass",
+    "from-literal",
+    "plaintext",
 ];
 
 /// Keys and tokens of well-known services begin with these.
@@ -76,6 +80,72 @@ const PASSWORD_AFTER_P: &[&str] = &[
     "7zz",
 ];
 
+/// Options with a secret as their value: the programs, the option, and whether the
+/// value may also stand right against it.
+const SECRET_OPTIONS: &[(&[&str], &str, bool)] = &[
+    (&["redis-cli", "valkey-cli", "keydb-cli"], "-a", false),
+    (&["redis-cli", "valkey-cli", "keydb-cli"], "--pass", false),
+    (
+        &[
+            "mongo",
+            "mongosh",
+            "mongodump",
+            "mongorestore",
+            "mongoexport",
+            "mongoimport",
+        ],
+        "-p",
+        true,
+    ),
+    (&["zip", "unzip", "zipcloak"], "-P", true),
+    (&["rar", "unrar"], "-p", true),
+    (&["rar", "unrar"], "-hp", true),
+    (
+        &[
+            "ldapsearch",
+            "ldapadd",
+            "ldapmodify",
+            "ldapdelete",
+            "ldapwhoami",
+            "ldappasswd",
+        ],
+        "-w",
+        true,
+    ),
+    (&["ldappasswd"], "-s", true),
+    (&["useradd", "usermod", "adduser"], "-p", false),
+    (&["openssl"], "-k", false),
+    (&["openssl"], "-K", false),
+    (&["sqlcmd", "osql", "bcp", "isql", "ipmitool"], "-P", true),
+    (
+        &["snmpwalk", "snmpget", "snmpset", "snmpbulkwalk"],
+        "-c",
+        true,
+    ),
+    (
+        &["snmpwalk", "snmpget", "snmpset", "snmpbulkwalk"],
+        "-A",
+        true,
+    ),
+    (
+        &["snmpwalk", "snmpget", "snmpset", "snmpbulkwalk"],
+        "-X",
+        true,
+    ),
+];
+
+/// A word with the secret behind it: the programs, and the word in small letters.
+const SECRET_WORDS: &[(&[&str], &str)] = &[
+    (&["redis-cli", "valkey-cli", "keydb-cli"], "auth"),
+    (&["redis-cli", "valkey-cli", "keydb-cli"], "requirepass"),
+    (&["redis-cli", "valkey-cli", "keydb-cli"], "masterauth"),
+    (&["nmcli"], "password"),
+    (&["openssl"], "passwd"),
+];
+
+/// Programs that are given a secret as it is.
+const TAKES_SECRET: &[&str] = &["mkpasswd", "wpa_passphrase"];
+
 /// These read a secret from what is before them.
 const READS_SECRET: &[&str] = &[
     "chpasswd",
@@ -121,6 +191,103 @@ pub(super) fn is_sensitive(command: &str) -> bool {
             word.strip_prefix("--user=")
                 .is_some_and(|value| value.contains(':'))
         })
+        || is_sql_with_password(&lower)
+        || gives_a_secret(&words, &programs)
+}
+
+/// `ALTER USER bob PASSWORD 'x'` and `CREATE USER bob IDENTIFIED BY 'x'`, also as an
+/// argument of a program.
+fn is_sql_with_password(lower: &str) -> bool {
+    let has_identified = lower
+        .split("identified")
+        .skip(1)
+        .any(|rest| matches!(rest.split_whitespace().next(), Some("by" | "with" | "via")));
+    has_identified
+        || lower.split("password").skip(1).any(|rest| {
+            // Not a closing quote around the word itself.
+            let value = rest.trim_start();
+            let is_apart = value.len() < rest.len();
+            value.starts_with('(')
+                || (is_apart && value.starts_with(['\'', '"', '$', '\\']))
+                || (is_apart && (value.starts_with("e'") || value.starts_with("u&'")))
+        })
+}
+
+/// Whether a program gets a secret in its own way.
+fn gives_a_secret(words: &[&str], programs: &[&str]) -> bool {
+    let runs = |names: &[&str]| programs.iter().any(|program| names.contains(program));
+    let is_value = |word: &&str| !word.starts_with('-');
+
+    let has_option = SECRET_OPTIONS.iter().any(|(names, option, may_touch)| {
+        runs(names)
+            && words.iter().enumerate().any(|(index, word)| {
+                (word == option && words.get(index + 1).is_some_and(is_value))
+                    || (*may_touch
+                        && word
+                            .strip_prefix(option)
+                            .is_some_and(|value| !value.is_empty()))
+            })
+    });
+    let has_word = SECRET_WORDS.iter().any(|(names, name)| {
+        runs(names)
+            && words.iter().enumerate().any(|(index, word)| {
+                word.to_lowercase() == *name && words.iter().skip(index + 1).any(is_value)
+            })
+    });
+    let has_argument = programs.iter().enumerate().any(|(index, program)| {
+        TAKES_SECRET.contains(program) && words.iter().skip(index + 1).any(is_value)
+    });
+    // `curl -uname:password` and `curl -su name:password`.
+    let has_login = runs(&["curl"])
+        && words.iter().enumerate().any(|(index, word)| {
+            let Some((flags, value)) = word
+                .strip_prefix('-')
+                .filter(|rest| !rest.starts_with('-'))
+                .and_then(|rest| rest.split_once(['u', 'U']))
+            else {
+                return false;
+            };
+            let value = if value.is_empty() {
+                words.get(index + 1).copied().unwrap_or_default()
+            } else {
+                value
+            };
+            flags.chars().all(|c| c.is_ascii_alphabetic()) && value.contains(':')
+        });
+    // `lftp -u name,password` and `smbclient -U name%password`.
+    let has_pair = [
+        (&["lftp"][..], "-u", ','),
+        (&["smbclient", "rpcclient"], "-U", '%'),
+    ]
+    .iter()
+    .any(|(names, option, between)| {
+        runs(names)
+            && words.iter().enumerate().any(|(index, word)| {
+                word.strip_prefix(option).is_some_and(|value| {
+                    value.contains(*between)
+                        || (value.is_empty()
+                            && words
+                                .get(index + 1)
+                                .is_some_and(|next| next.contains(*between)))
+                })
+            })
+    });
+    // `net user name password` on Windows.
+    let is_windows_user = words
+        .windows(4)
+        .any(|four| is_net(four[0]) && four[1] == "user" && !four[3].starts_with(['/', '*']));
+    // `openssl ... -passin pass:x` and `xfreerdp /p:x`.
+    let has_start = words.iter().any(|word| {
+        let word = word.trim_start_matches(['"', '\'']);
+        (word.starts_with("pass:") && word.len() > 5)
+            || (word.starts_with("/p:") && runs(&["xfreerdp", "xfreerdp3", "wfreerdp"]))
+    });
+
+    has_option || has_word || has_argument || has_login || has_pair || is_windows_user || has_start
+}
+
+fn is_net(word: &str) -> bool {
+    matches!(word.to_lowercase().as_str(), "net" | "net.exe")
 }
 
 /// Whether a value is given to something with a name like `password`: with `=`,
@@ -222,6 +389,41 @@ mod tests {
             "x Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5",
             "openssl enc -aes-256-cbc -k password: x",
             "WACHTWOORD=geheim ./run",
+            "ALTER USER bob PASSWORD 'geheim';",
+            "alter role bob with login password \"geheim\"",
+            "ALTER USER bob PASSWORD E'geheim';",
+            "CREATE USER 'bob'@'%' IDENTIFIED BY 'geheim';",
+            "CREATE USER bob IDENTIFIED WITH caching_sha2_password BY 'geheim'",
+            "SET PASSWORD FOR bob = PASSWORD('geheim')",
+            "sudo -u postgres psql -c \"ALTER USER bob PASSWORD 'geheim'\"",
+            "redis-cli -a geheim",
+            "redis-cli -h db --pass geheim ping",
+            "redis-cli AUTH geheim",
+            "redis-cli CONFIG SET requirepass geheim",
+            "curl -unaam:geheim https://a.example",
+            "curl -su naam:geheim https://a.example",
+            "mongosh -u me -p geheim",
+            "mongodump -pgeheim",
+            "zip -P geheim a.zip b",
+            "unzip -Pgeheim a.zip",
+            "rar a -hpgeheim a.rar b",
+            "ldapsearch -x -w geheim",
+            "sudo useradd -p geheim bob",
+            "openssl enc -aes-256-cbc -k geheim",
+            "openssl rsa -in a.pem -passin pass:geheim",
+            "openssl passwd -6 geheim",
+            "mkpasswd -m sha-512 geheim",
+            "wpa_passphrase home geheim",
+            "nmcli dev wifi connect home password geheim",
+            "sqlcmd -S db -U sa -P geheim",
+            "ipmitool -H a -U b -P geheim power status",
+            "snmpwalk -v2c -c geheim a.example",
+            "lftp -u me,geheim a.example",
+            "smbclient //a/b -U me%geheim",
+            "net user bob geheim /add",
+            "xfreerdp /u:me /p:geheim /v:a",
+            "keytool -list -storepass geheim",
+            "kubectl create secret generic x --from-literal=a=geheim",
         ] {
             assert!(is_sensitive(command), "{command}");
         }
@@ -251,6 +453,29 @@ mod tests {
             "systemctl status systemd-ask-password.service",
             "tar -xzf Backup-2026-12-26T02_00_00-Server01.tar.gz",
             "make -j8 && make install",
+            "SELECT password FROM users;",
+            "psql -U postgres -c 'select 1'",
+            "redis-cli -h db -p 6379 ping",
+            "redis-cli CONFIG GET maxmemory",
+            "curl -fsSL https://a.example",
+            "curl -sS -X POST http://localhost:8080/users",
+            "curl -o out.txt http://localhost:8080",
+            "mongosh shop",
+            "mongodump --port 27017",
+            "zip -r a.zip b",
+            "unzip -l a.zip",
+            "openssl x509 -in a.pem -noout -text",
+            "openssl s_client -connect a.example:443",
+            "sudo useradd -m -s /bin/bash bob",
+            "sudo usermod -aG sudo bob",
+            "ldapsearch -x -b dc=example",
+            "snmpwalk -v2c a.example",
+            "smbclient -L a -U me",
+            "net user",
+            "net user bob",
+            "net user bob /active:no",
+            "nmcli dev wifi",
+            "docker run -v /p:/q x",
         ] {
             let is_user_pair = command.contains("-u 1000:1000");
             assert_eq!(is_sensitive(command), is_user_pair, "{command}");

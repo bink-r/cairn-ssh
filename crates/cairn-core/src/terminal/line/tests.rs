@@ -175,6 +175,62 @@ fn questions_and_other_programs_are_left_alone() {
 }
 
 #[test]
+fn a_database_is_not_a_shell() {
+    let prompts = [
+        "postgres=# ",
+        "my_shop=# ",
+        "shop-2=# ",
+        "shop-# ",
+        "shop(# ",
+        "shop'# ",
+        "shop\"# ",
+        "shop=*# ",
+        "shop=!# ",
+        "shop*# ",
+        "shop=> ",
+        "shop=*> ",
+        "MariaDB [(none)]> ",
+        "127.0.0.1:6379> ",
+    ];
+    // Also after a shell whose own prompt ends with ">".
+    for own in [PROMPT, "root@web:~# ", "me@web ~> "] {
+        for prompt in prompts {
+            let mut shell = Shell::new(80, own);
+            shell.types("psql");
+            assert_eq!(shell.shown().as_deref(), Some("psql"), "{own:?}");
+            shell.enters(prompt);
+            shell.entered();
+            shell.types("ALTER USER bob");
+            assert_eq!(shell.shown(), None, "{prompt:?} after {own:?}");
+            shell.enters("");
+            assert_eq!(shell.entered(), [""; 0], "{prompt:?} after {own:?}");
+        }
+    }
+}
+
+#[test]
+fn a_shell_of_root_is_still_a_shell() {
+    for prompt in [
+        "root@web:~# ",
+        "# ",
+        "web# ",
+        "[root@web etc]# ",
+        "root@web:/srv/a-b# ",
+    ] {
+        let mut shell = Shell::new(80, PROMPT);
+        shell.types("sudo -i");
+        shell.enters(prompt);
+        shell.types("ls");
+        assert_eq!(shell.shown().as_deref(), Some("ls"), "{prompt:?}");
+    }
+    let mut shell = Shell::new(80, "me@web ~> ");
+    shell.types("cd /etc");
+    shell.enters("me@web /etc> ");
+    shell.types("ls");
+    assert_eq!(shell.shown().as_deref(), Some("ls"));
+}
+
+#[test]
 fn learns_an_unusual_prompt_once() {
     for (prompt, is_learned) in [
         ("\u{276f} ", true),
